@@ -78,3 +78,4 @@ details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:6
 b.mini{display:block;font:800 22px Outfit,sans-serif}
 .sticky-bar{position:sticky;top:58px;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
 fieldset.q{border:1px solid var(--line)}.q legend{float:left;width:100%;padding:0;margin:0 0 8px;font-weight:600}.q legend+label{clear:both}
+.prose{font-size:17px}.prose h2{margin-top:36px}.prose h3{margin-top:26px}.prose table{margin:14px 0;font-size:15px;display:block;overflow-x:auto}.prose td,.prose th{border:1px solid var(--line)}.prose blockquote{border-left:4px solid var(--red);margin:14px 0;padding:4px 16px;background:var(--card)}.prose li{margin:4px 0}

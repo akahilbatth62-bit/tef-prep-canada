@@ -271,6 +271,14 @@ async function createApp(options = {}) {
     return ctx.back('/admin/messages', 'ok', 'Message updated.');
   }, { admin: true });
 
+  const guideHtml = (f) => fs.readFileSync(path.join(__dirname, 'content', 'guides', f), 'utf8');
+  const GUIDES = { strategy: guideHtml('strategy.html'), models: guideHtml('models.html') };
+  on('GET', '/guides', (ctx) => V.guidesIndex(ctx));
+  on('GET', '/guides/strategy', (ctx) => V.guidePage(ctx, 'TEF Canada strategy guide', GUIDES.strategy));
+  on('GET', '/guides/model-answers', (ctx) => {
+    if (!(ctx.user.premium || ctx.user.role === 'admin')) return ctx.back('/pricing', 'err', 'The model answers library is part of Premium.');
+    return V.guidePage(ctx, 'Model answers library', GUIDES.models);
+  }, { auth: true });
   on('GET', '/healthz', (ctx) => { ctx.res.writeHead(200, { 'Content-Type': 'text/plain' }); ctx.res.end('ok'); });
 
   /* request handler */
