@@ -1,0 +1,16 @@
+{
+  "name": "tef-prep-canada",
+  "version": "1.0.0",
+  "description": "TEF Canada practice website with student accounts and an admin panel",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "SQLITE_FILE=dev.db ADMIN_EMAIL=admin@example.com node --watch server.js",
+    "test": "node --test --experimental-test-coverage \"tests/*.test.js\""
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

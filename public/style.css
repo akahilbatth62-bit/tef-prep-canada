@@ -1,0 +1,74 @@
+/* VOICE calm, focused, encouraging. IDEA an exam booklet with a live answer sheet.
+   PICTURE the four-skill score dial on the home page; on practice pages the questions are the object.
+   COLOUR navy, white, maple red. TYPE Outfit display, Inter body. LAYOUT sticky top bar, calm single columns. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fb,#0d1322);--ink:light-dark(#121a2e,#eef1f8);--card:light-dark(#fff,#151d33);--line:light-dark(#dde2ee,#26304a);--soft:light-dark(#eef1f8,#121a2c);--navy:#1b2a57;--red:#d52b1e;--ok:#1d7a46;--bad:#b3261e;--muted:light-dark(#5a6378,#a3adc2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(36px,5.5vw,58px)}h2{font-size:clamp(26px,3.6vw,36px)}h3{font-size:20px;font-weight:600}
+a{color:var(--red)}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.wrap{max-width:1120px;margin:0 auto}.narrow{max-width:760px;margin:0 auto}
+.muted{color:var(--muted)}.tiny{font-size:13px}
+.btn,button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 18px;border-radius:12px;border:0;background:var(--navy);color:#fff;font:600 16px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn.red,button.red{background:var(--red)}.btn.ghost,button.ghost{background:transparent;color:inherit;border:1px solid var(--line)}
+button.small,.btn.small{min-height:36px;padding:0 12px;font-size:14px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:16px Inter,sans-serif;padding:10px 12px}
+textarea{min-height:200px;line-height:1.6}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,24px)}
+.flash{border-radius:12px;padding:12px 16px;margin:0 0 18px;font-weight:600}
+.flash.ok{background:color-mix(in srgb,var(--ok) 15%,transparent)}.flash.err{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:860px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.g2,.g3,.g4{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--muted)}
+td.num,th.num{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--soft)}
+.pill.pro{background:var(--red);color:#fff}.pill.admin{background:var(--navy);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px max(5vw,16px);max-width:none}
+.logo{font:800 22px Outfit,sans-serif;color:#fff;text-decoration:none;margin-right:auto}.logo span{color:#ff8a80}
+.nav{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center}
+.nav a{color:#d6ddf0;text-decoration:none;font-size:15px;padding:6px 2px}.nav a[aria-current=page]{color:#fff;border-bottom:2px solid #ff8a80}
+.nav form{margin:0}.nav button{min-height:36px;padding:0 12px;font-size:14px;background:#ffffff1f}
+footer.site{background:var(--navy);color:#c9d2ea;padding:28px max(5vw,16px);font-size:14px}
+footer.site .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}footer.site a{color:#fff}
+
+/* home */
+.hero{background:var(--navy);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px;align-items:center}
+.hero h1 span{color:#ff8a80}.hero p{color:#c9d2ea;font-size:18px;max-width:50ch}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.dial{width:100%;max-height:340px}
+@media(max-width:780px){.hero .wrap{grid-template-columns:1fr}.dial{max-height:240px}}
+.skill h3{display:flex;align-items:center;gap:10px}.skill .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;font:800 20px Outfit,sans-serif}
+.price{font:800 44px Outfit,sans-serif}
+.plan ul{padding-left:20px;margin:10px 0 18px}.plan.pro{border:2px solid var(--red)}
+details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:600;cursor:pointer}
+
+/* practice */
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:10px 0 18px}
+.timer{font:800 26px Outfit,sans-serif;white-space:nowrap}
+.doc{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--navy);border-radius:12px;padding:14px 18px;margin:22px 0 10px;font-style:italic}
+.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.q>p{margin:0 0 8px;font-weight:600}
+.q label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:44px}
+.q label:hover{background:var(--soft)}.q input{width:18px;height:18px;min-height:0;margin-top:4px;flex:none}
+.q .right{background:color-mix(in srgb,var(--ok) 16%,transparent)}.q .wrong{background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.why{margin-top:8px;font-size:15px}
+.score{background:var(--navy);color:#fff;border-radius:16px;padding:20px;margin:16px 0}.score b{font:800 44px Outfit,sans-serif;display:block}
+.lock{border:2px dashed var(--line);border-radius:16px;padding:20px;text-align:center}
+.count{font-weight:600}.count.ok{color:var(--ok)}
+.checklist{padding-left:20px;margin:10px 0 0}
+.stat b{display:block;font:800 34px Outfit,sans-serif}
+.out div{text-align:center}.out b{display:block;font:800 30px Outfit,sans-serif}.out .good b{color:var(--ok)}.out .low b{color:var(--bad)}
+.inline{display:inline}.row-actions{display:flex;flex-wrap:wrap;gap:6px}

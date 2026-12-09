@@ -1,0 +1,179 @@
+'use strict';
+process.env.ADMIN_EMAIL = 'boss@example.com';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { createApp } = require('../server');
+
+let server, base;
+before(async () => {
+  ({ server } = await createApp());
+  await new Promise((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => server.close());
+
+// Minimal cookie-keeping browser.
+function browser() {
+  const jar = {};
+  const store = (res) => {
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';'); const i = pair.indexOf('=');
+      const k = pair.slice(0, i), v = pair.slice(i + 1);
+      if (/Max-Age=0/.test(c)) delete jar[k]; else jar[k] = v;
+    }
+  };
+  const header = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+  const b = {
+    jar,
+    async get(path) { const res = await fetch(base + path, { headers: { cookie: header() }, redirect: 'manual' }); store(res); return { res, html: await res.text() }; },
+    csrf(html) { const m = html.match(/name="_csrf" value="([a-f0-9]+)"/); return m && m[1]; },
+    async post(path, data, csrf) {
+      const body = new URLSearchParams({ _csrf: csrf ?? b.lastCsrf ?? '', ...data });
+      const res = await fetch(base + path, { method: 'POST', body, headers: { cookie: header(), 'content-type': 'application/x-www-form-urlencoded' }, redirect: 'manual' });
+      store(res); return { res, html: await res.text() };
+    },
+    async page(path) { const r = await b.get(path); b.lastCsrf = b.csrf(r.html) || b.lastCsrf; return r; },
+  };
+  return b;
+}
+async function signup(b, name, email, password = 'correct horse 1') {
+  await b.page('/signup');
+  return b.post('/signup', { name, email, password });
+}
+
+test('public pages render', async () => {
+  for (const p of ['/', '/about-tef', '/pricing', '/nclc', '/contact', '/privacy', '/login', '/signup']) {
+    const { res, html } = await browser().get(p);
+    assert.equal(res.status, 200, p);
+    assert.match(html, /TEF Prep/);
+  }
+  const s = await browser().get('/static/style.css');
+  assert.equal(s.res.status, 200);
+  assert.equal((await browser().get('/nope')).res.status, 404);
+});
+
+test('practice pages need a login', async () => {
+  const { res } = await browser().get('/practice/reading');
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.get('location'), '/login');
+});
+
+test('POST without a valid CSRF token is rejected', async () => {
+  const b = browser();
+  await b.page('/signup');
+  const r = await b.post('/signup', { name: 'X', email: 'x@example.com', password: 'longenough1' }, 'bad');
+  assert.equal(r.res.status, 403);
+});
+
+test('signup, practice reading as free user, grading saved to dashboard', async () => {
+  const b = browser();
+  const r = await signup(b, 'Ana Lopez', 'ana@example.com');
+  assert.equal(r.res.status, 303);
+  assert.equal(r.res.headers.get('location'), '/practice');
+  assert.ok(b.jar.sid);
+  const page = await b.page('/practice/reading');
+  const ids = [...page.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1]);
+  const unique = [...new Set(ids)];
+  assert.equal(unique.length, 10, 'free users see 10 reading questions');
+  assert.match(page.html, /more questions with Premium/);
+  // answer the first question correctly (Rendre des livres = index 1), others blank
+  const res = await b.post('/practice/reading', { ['q' + unique[0]]: '1' });
+  assert.equal(res.res.status, 200);
+  assert.match(res.html, /1 \/ 10/);
+  const dash = await b.page('/dashboard');
+  assert.match(dash.html, /1 \/ 10/);
+});
+
+test('duplicate email and short password are refused', async () => {
+  const b = browser();
+  await signup(b, 'Ana Two', 'dup@example.com');
+  const b2 = browser();
+  const r = await signup(b2, 'Ana Three', 'dup@example.com');
+  assert.equal(r.res.status, 400);
+  const r2 = await signup(browser(), 'Short', 'short@example.com', 'abc');
+  assert.equal(r2.res.status, 400);
+});
+
+test('login with wrong password fails, right password works', async () => {
+  await signup(browser(), 'Login Test', 'login@example.com', 'my secret 123');
+  const b = browser();
+  await b.page('/login');
+  const bad = await b.post('/login', { email: 'login@example.com', password: 'nope' });
+  assert.equal(bad.res.status, 400);
+  await b.page('/login');
+  const good = await b.post('/login', { email: 'LOGIN@example.com', password: 'my secret 123' });
+  assert.equal(good.res.status, 303);
+  assert.equal(good.res.headers.get('location'), '/dashboard');
+  await b.page('/dashboard');
+  const out = await b.post('/logout', {});
+  assert.equal(out.res.status, 303);
+  assert.equal((await b.get('/dashboard')).res.status, 303);
+});
+
+test('students cannot open admin pages', async () => {
+  const b = browser();
+  await signup(b, 'Student', 'student@example.com');
+  assert.equal((await b.get('/admin')).res.status, 404);
+  await b.page('/dashboard');
+  assert.equal((await b.post('/admin/users/1/premium', {})).res.status, 404);
+});
+
+test('admin email becomes admin; can grant premium, edit questions, give feedback', async () => {
+  const s = browser();
+  await signup(s, 'Pupil', 'pupil@example.com');
+  // free user cannot submit a premium writing task
+  await s.page('/practice/writing');
+  const locked = await s.post('/practice/writing', { task: 'b2', body: 'mot '.repeat(220) });
+  assert.match(locked.res.headers.get('location'), /writing/);
+  const free = await s.post('/practice/writing', { task: 'a1', body: 'Le chien est rentré chez lui après un long voyage dans la neige et le froid.' });
+  assert.equal(free.res.status, 303);
+
+  const a = browser();
+  const r = await signup(a, 'Sahil', 'BOSS@example.com');
+  assert.equal(r.res.headers.get('location'), '/admin');
+  const users = await a.page('/admin/users');
+  assert.match(users.html, /pupil@example.com/);
+  const id = users.html.match(/\/admin\/users\/(\d+)\/premium[\s\S]*?pupil@example.com|pupil@example.com[\s\S]*?\/admin\/users\/(\d+)\/premium/);
+  const uid = id[1] || id[2];
+  const g = await a.post(`/admin/users/${uid}/premium`, {});
+  assert.equal(g.res.status, 303);
+
+  // student now sees all reading questions
+  const all = await s.page('/practice/reading');
+  assert.equal(new Set([...all.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1])).size, 20);
+
+  // add a question
+  await a.page('/admin/questions/new');
+  const add = await a.post('/admin/questions/new', { section: 'listening', passage: 'Bonjour à tous.', prompt: 'Que dit-on ?', o0: 'Bonjour', o1: 'Salut', o2: 'Allô', o3: 'Bonsoir', answer: '0', explanation: 'x', premium: '0', sort: '5' });
+  assert.equal(add.res.status, 303);
+  const list = await a.page('/admin/questions');
+  assert.match(list.html, /Que dit-on/);
+  const bad = await a.post('/admin/questions/new', { section: 'reading', prompt: '', o0: 'a', o1: 'b', o2: 'c', o3: 'd', answer: '0' });
+  assert.equal(bad.res.status, 400);
+
+  // feedback on the writing submission
+  const subs = await a.page('/admin/submissions');
+  const sid = subs.html.match(/action="\/admin\/submissions\/(\d+)"/)[1];
+  await a.post(`/admin/submissions/${sid}`, { feedback: 'Très bien, attention aux accords.' });
+  const dash = await s.page('/dashboard');
+  assert.match(dash.html, /attention aux accords/);
+});
+
+test('contact form saves a message the admin can see', async () => {
+  const v = browser();
+  await v.page('/contact');
+  const r = await v.post('/contact', { name: 'Visitor', email: 'visit@example.com', body: "I'd like Premium" });
+  assert.equal(r.res.status, 303);
+  const a = browser();
+  await a.page('/login');
+  await a.post('/login', { email: 'boss@example.com', password: 'correct horse 1' });
+  const m = await a.page('/admin/messages');
+  assert.match(m.html, /I&#39;d like Premium/);
+});
+
+test('HTML is escaped', async () => {
+  const b = browser();
+  await signup(b, '<script>alert(1)</script>', 'xss@example.com');
+  const d = await b.page('/dashboard');
+  assert.doesNotMatch(d.html, /<script>alert/);
+});
