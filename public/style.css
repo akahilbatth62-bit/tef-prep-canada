@@ -72,3 +72,5 @@ details{border-bottom:1px solid var(--line);padding:12px 0}summary{font-weight:6
 .stat b{display:block;font:800 34px Outfit,sans-serif}
 .out div{text-align:center}.out b{display:block;font:800 30px Outfit,sans-serif}.out .good b{color:var(--ok)}.out .low b{color:var(--bad)}
 .inline{display:inline}.row-actions{display:flex;flex-wrap:wrap;gap:6px}
+.result .big{font:800 40px Outfit,sans-serif;line-height:1}
+.meter{height:8px;border-radius:99px;background:var(--soft);margin-top:10px;overflow:hidden}.meter span{display:block;height:100%;background:var(--red);border-radius:99px}
