@@ -3,6 +3,7 @@ process.env.ADMIN_EMAIL = 'boss@example.com';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../server');
+const { TESTS } = require('../lib/tests');
 
 let server, base;
 before(async () => {
@@ -42,7 +43,7 @@ async function signup(b, name, email, password = 'correct horse 1') {
 }
 
 test('public pages render', async () => {
-  for (const p of ['/', '/about-tef', '/pricing', '/nclc', '/contact', '/privacy', '/login', '/signup']) {
+  for (const p of ['/', '/about-tef', '/pricing', '/nclc', '/contact', '/privacy', '/login', '/signup', '/tests']) {
     const { res, html } = await browser().get(p);
     assert.equal(res.status, 200, p);
     assert.match(html, /TEF Prep/);
@@ -53,7 +54,7 @@ test('public pages render', async () => {
 });
 
 test('practice pages need a login', async () => {
-  const { res } = await browser().get('/practice/reading');
+  const { res } = await browser().get('/tests/1/reading');
   assert.equal(res.status, 303);
   assert.equal(res.headers.get('location'), '/login');
 });
@@ -65,23 +66,29 @@ test('POST without a valid CSRF token is rejected', async () => {
   assert.equal(r.res.status, 403);
 });
 
-test('signup, practice reading as free user, grading saved to dashboard', async () => {
+test('signup, take Mock Test 1 reading and listening, scores saved to dashboard', async () => {
   const b = browser();
   const r = await signup(b, 'Ana Lopez', 'ana@example.com');
   assert.equal(r.res.status, 303);
-  assert.equal(r.res.headers.get('location'), '/practice');
+  assert.equal(r.res.headers.get('location'), '/tests/1');
   assert.ok(b.jar.sid);
-  const page = await b.page('/practice/reading');
-  const ids = [...page.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1]);
-  const unique = [...new Set(ids)];
-  assert.equal(unique.length, 10, 'free users see 10 reading questions');
-  assert.match(page.html, /more questions with Premium/);
-  // answer the first question correctly (Rendre des livres = index 1), others blank
-  const res = await b.post('/practice/reading', { ['q' + unique[0]]: '1' });
-  assert.equal(res.res.status, 200);
-  assert.match(res.html, /1 \/ 10/);
+  for (const part of ['reading', 'listening']) {
+    const page = await b.page(`/tests/1/${part}`);
+    const ids = [...new Set([...page.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1]))];
+    assert.equal(ids.length, 40, `${part} has 40 questions`);
+    const res = await b.post(`/tests/1/${part}`, {});
+    assert.equal(res.res.status, 200);
+    assert.match(res.html, /0 \/ 40/);
+  }
   const dash = await b.page('/dashboard');
-  assert.match(dash.html, /1 \/ 10/);
+  assert.match(dash.html, /Mock 1/);
+  for (const part of ['', '/writing', '/speaking']) assert.equal((await b.get('/tests/1' + part)).res.status, 200);
+  assert.equal((await b.get('/tests/99')).res.status, 404);
+  if (TESTS.length > 1) {
+    const locked = await b.get('/tests/2/reading');
+    assert.equal(locked.res.status, 303);
+    assert.equal(locked.res.headers.get('location'), '/pricing');
+  }
 });
 
 test('duplicate email and short password are refused', async () => {
@@ -121,11 +128,8 @@ test('students cannot open admin pages', async () => {
 test('admin email becomes admin; can grant premium, edit questions, give feedback', async () => {
   const s = browser();
   await signup(s, 'Pupil', 'pupil@example.com');
-  // free user cannot submit a premium writing task
-  await s.page('/practice/writing');
-  const locked = await s.post('/practice/writing', { task: 'b2', body: 'mot '.repeat(220) });
-  assert.match(locked.res.headers.get('location'), /writing/);
-  const free = await s.post('/practice/writing', { task: 'a1', body: 'Le chien est rentré chez lui après un long voyage dans la neige et le froid.' });
+  await s.page('/tests/1/writing');
+  const free = await s.post('/tests/1/writing', { section: 'A', body: 'Le chien est rentré chez lui après un long voyage dans la neige et le froid.' });
   assert.equal(free.res.status, 303);
 
   const a = browser();
@@ -138,15 +142,13 @@ test('admin email becomes admin; can grant premium, edit questions, give feedbac
   const g = await a.post(`/admin/users/${uid}/premium`, {});
   assert.equal(g.res.status, 303);
 
-  // student now sees all reading questions
-  const all = await s.page('/practice/reading');
-  assert.equal(new Set([...all.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1])).size, 20);
+  if (TESTS.length > 1) assert.equal((await s.get('/tests/2/reading')).res.status, 200, 'premium student opens test 2');
 
   // add a question
   await a.page('/admin/questions/new');
-  const add = await a.post('/admin/questions/new', { section: 'listening', passage: 'Bonjour à tous.', prompt: 'Que dit-on ?', o0: 'Bonjour', o1: 'Salut', o2: 'Allô', o3: 'Bonsoir', answer: '0', explanation: 'x', premium: '0', sort: '5' });
+  const add = await a.post('/admin/questions/new', { test_no: '1', section: 'listening', passage: 'Bonjour à tous.', prompt: 'Que dit-on ?', o0: 'Bonjour', o1: 'Salut', o2: 'Allô', o3: 'Bonsoir', answer: '0', explanation: 'x', premium: '0', sort: '5' });
   assert.equal(add.res.status, 303);
-  const list = await a.page('/admin/questions');
+  const list = await a.page('/admin/questions?test=1');
   assert.match(list.html, /Que dit-on/);
   const bad = await a.post('/admin/questions/new', { section: 'reading', prompt: '', o0: 'a', o1: 'b', o2: 'c', o3: 'd', answer: '0' });
   assert.equal(bad.res.status, 400);

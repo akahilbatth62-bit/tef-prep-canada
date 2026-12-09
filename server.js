@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const dbLib = require('./lib/db');
 const auth = require('./lib/auth');
 const V = require('./lib/views');
-const { QUESTIONS, WRITING, SPEAKING } = require('./lib/content');
+const { TESTS, FREE_TESTS, byNumber, writingTask } = require('./lib/tests');
 
 const PROD = process.env.NODE_ENV === 'production';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
@@ -36,7 +36,7 @@ const clean = (s, max) => String(s ?? '').trim().slice(0, max);
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const now = () => new Date().toISOString();
 const words = (t) => (String(t).trim().match(/\S+/g) || []).length;
-const taskTitle = (id) => (WRITING.find((t) => t.id === id) || { title: id }).title;
+const taskTitle = (key) => { const w = writingTask(key); return w ? `Mock test ${key.split('-')[0]} · ${w.title}` : key; };
 
 // Flash messages travel in a short-lived signed cookie.
 const FLASH_KEY = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -65,21 +65,26 @@ async function createApp(options = {}) {
     routes.push({ method, re, keys, handler, ...opts });
   };
 
-  async function questionsFor(user, section) {
-    const all = await db.all('SELECT * FROM questions WHERE section = $1 ORDER BY sort, id', [section]);
-    const list = all.map((q) => ({ ...q, id: Number(q.id), answer: Number(q.answer), options: JSON.parse(q.options) }));
-    const allowed = user.premium || user.role === 'admin' ? list : list.filter((q) => !Number(q.premium));
-    return { allowed, locked: list.length - allowed.length };
+  const canOpen = (user, t) => !t.premium || (user && (user.premium || user.role === 'admin'));
+  async function questions(n, section) {
+    const rows = await db.all('SELECT * FROM questions WHERE test_no = $1 AND section = $2 ORDER BY sort, id', [n, section]);
+    return rows.map((q) => ({ ...q, id: Number(q.id), answer: Number(q.answer), options: JSON.parse(q.options) }));
+  }
+  async function bestScores(userId) {
+    const rows = await db.all('SELECT test_no, section, MAX(score * 100 / total) AS best FROM attempts WHERE user_id = $1 GROUP BY test_no, section', [userId]);
+    const out = {};
+    rows.forEach((r) => { (out[Number(r.test_no)] ||= {})[r.section] = Number(r.best); });
+    return out;
   }
 
   /* public pages */
   on('GET', '/', async (ctx) => {
     const users = await db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'student'");
     const qs = await db.get('SELECT COUNT(*) AS n FROM questions');
-    return V.home(ctx, { users: Number(users.n), questions: Number(qs.n) });
+    return V.home(ctx, { users: Number(users.n), questions: Number(qs.n), tests: TESTS.length });
   });
   on('GET', '/about-tef', (ctx) => V.aboutTef(ctx));
-  on('GET', '/pricing', (ctx) => V.pricing(ctx));
+  on('GET', '/pricing', (ctx) => V.pricing(ctx, { premiumTests: TESTS.length - FREE_TESTS }));
   on('GET', '/nclc', (ctx) => V.nclc(ctx));
   on('GET', '/privacy', (ctx) => V.privacy(ctx));
   on('GET', '/contact', (ctx) => V.contact(ctx, ctx.query.get('topic')));
@@ -103,7 +108,7 @@ async function createApp(options = {}) {
     const role = ADMIN_EMAIL && email === ADMIN_EMAIL ? 'admin' : 'student';
     const row = await db.get('INSERT INTO users (email, name, pass, role, premium, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
       [email, name, auth.hashPassword(password), role, role === 'admin' ? 1 : 0, now()]);
-    return ctx.login(Number(row.id), role === 'admin' ? '/admin' : '/practice', `Welcome, ${name.split(' ')[0]}! Your account is ready.`);
+    return ctx.login(Number(row.id), role === 'admin' ? '/admin' : '/tests/1', `Welcome, ${name.split(' ')[0]}! Your account is ready.`);
   });
   on('POST', '/login', async (ctx) => {
     const email = clean(ctx.body.email, 200).toLowerCase(), password = String(ctx.body.password || '');
@@ -124,46 +129,57 @@ async function createApp(options = {}) {
 
   /* student */
   on('GET', '/dashboard', async (ctx) => {
-    const attempts = await db.all('SELECT section, score, total, created_at FROM attempts WHERE user_id = $1 ORDER BY id DESC LIMIT 50', [ctx.user.id]);
+    const attempts = await db.all('SELECT section, score, total, created_at, test_no FROM attempts WHERE user_id = $1 ORDER BY id DESC LIMIT 50', [ctx.user.id]);
     const subs = await db.all('SELECT * FROM submissions WHERE user_id = $1 ORDER BY id DESC', [ctx.user.id]);
     return V.dashboard(ctx, attempts.map((a) => ({ ...a, score: Number(a.score), total: Number(a.total) })), subs.map((s) => ({ ...s, taskTitle: taskTitle(s.task) })));
   }, { auth: true });
-  on('GET', '/practice', async (ctx) => {
-    const c = async (sec, free) => Number((await db.get(`SELECT COUNT(*) AS n FROM questions WHERE section = $1${free ? ' AND premium = 0' : ''}`, [sec])).n);
-    return V.practiceHub(ctx, { reading: await c('reading'), listening: await c('listening'), freeReading: await c('reading', true), freeListening: await c('listening', true) });
+  on('GET', '/practice', (ctx) => ctx.go('/tests'));
+  on('GET', '/tests', async (ctx) => V.testsList(ctx, TESTS, ctx.user ? await bestScores(ctx.user.id) : {}));
+  const openTest = (ctx, n) => {
+    const t = byNumber(n);
+    if (!t) { ctx.notFound(); return null; }
+    if (!canOpen(ctx.user, t)) { ctx.back('/pricing', 'err', `Mock test ${t.n} is a Premium test. Upgrade to unlock it.`); return null; }
+    return t;
+  };
+  on('GET', '/tests/:n', async (ctx, p) => {
+    const t = openTest(ctx, p.n); if (!t) return;
+    const subs = Number((await db.get('SELECT COUNT(*) AS n FROM submissions WHERE user_id = $1 AND test_no = $2', [ctx.user.id, t.n])).n);
+    return V.testHub(ctx, t, (await bestScores(ctx.user.id))[t.n], subs);
   }, { auth: true });
   for (const section of ['reading', 'listening']) {
-    on('GET', `/practice/${section}`, async (ctx) => {
-      const { allowed, locked } = await questionsFor(ctx.user, section);
-      return V.quiz(ctx, section, allowed, locked);
+    on('GET', `/tests/:n/${section}`, async (ctx, p) => {
+      const t = openTest(ctx, p.n); if (!t) return;
+      return V.quiz(ctx, t, section, await questions(t.n, section));
     }, { auth: true });
-    on('POST', `/practice/${section}`, async (ctx) => {
-      const { allowed } = await questionsFor(ctx.user, section);
-      if (!allowed.length) return ctx.go(`/practice/${section}`);
-      const graded = allowed.map((q) => {
+    on('POST', `/tests/:n/${section}`, async (ctx, p) => {
+      const t = openTest(ctx, p.n); if (!t) return;
+      const list = await questions(t.n, section);
+      if (!list.length) return ctx.go(`/tests/${t.n}`);
+      const graded = list.map((q) => {
         const raw = ctx.body['q' + q.id];
         const pick = raw === undefined || raw === '' ? -1 : Number(raw);
         return { q, pick, ok: pick === q.answer };
       });
       const score = graded.filter((g) => g.ok).length;
-      await db.run('INSERT INTO attempts (user_id, section, score, total, created_at) VALUES ($1, $2, $3, $4, $5)', [ctx.user.id, section, score, graded.length, now()]);
-      return V.quizResult(ctx, section, graded, score);
+      await db.run('INSERT INTO attempts (user_id, section, score, total, created_at, test_no) VALUES ($1, $2, $3, $4, $5, $6)', [ctx.user.id, section, score, graded.length, now(), t.n]);
+      return V.quizResult(ctx, t, section, graded, score);
     }, { auth: true });
   }
-  const unlocked = (ctx, list) => list.map((t) => ({ ...t, locked: t.premium && !(ctx.user.premium || ctx.user.role === 'admin') }));
-  on('GET', '/practice/writing', async (ctx) => {
-    const mine = await db.all('SELECT * FROM submissions WHERE user_id = $1 ORDER BY id DESC', [ctx.user.id]);
-    return V.writing(ctx, unlocked(ctx, WRITING), mine.map((s) => ({ ...s, taskTitle: taskTitle(s.task) })));
+  on('GET', '/tests/:n/writing', async (ctx, p) => {
+    const t = openTest(ctx, p.n); if (!t) return;
+    const mine = await db.all('SELECT * FROM submissions WHERE user_id = $1 AND test_no = $2 ORDER BY id DESC', [ctx.user.id, t.n]);
+    return V.writing(ctx, t, mine.map((s) => ({ ...s, taskTitle: taskTitle(s.task) })));
   }, { auth: true });
-  on('POST', '/practice/writing', async (ctx) => {
-    const task = unlocked(ctx, WRITING).find((t) => t.id === ctx.body.task);
+  on('POST', '/tests/:n/writing', async (ctx, p) => {
+    const t = openTest(ctx, p.n); if (!t) return;
+    const task = t.writing.find((w) => w.section === ctx.body.section);
     const body = clean(ctx.body.body, 8000);
-    if (!task || task.locked) return ctx.back('/practice/writing', 'err', 'This task is not available on your plan.');
-    if (words(body) < 10) return ctx.back('/practice/writing', 'err', 'Write a bit more before submitting.');
-    await db.run('INSERT INTO submissions (user_id, task, body, words, created_at) VALUES ($1, $2, $3, $4, $5)', [ctx.user.id, task.id, body, words(body), now()]);
-    return ctx.back('/practice/writing', 'ok', ctx.user.premium ? 'Submitted! Your teacher feedback will appear on your dashboard.' : 'Submitted and saved to your dashboard. Upgrade to Premium for teacher feedback.');
+    if (!task) return ctx.back(`/tests/${t.n}/writing`, 'err', 'Please choose Section A or B.');
+    if (words(body) < 10) return ctx.back(`/tests/${t.n}/writing`, 'err', 'Write a bit more before submitting.');
+    await db.run('INSERT INTO submissions (user_id, task, body, words, created_at, test_no) VALUES ($1, $2, $3, $4, $5, $6)', [ctx.user.id, task.key, body, words(body), now(), t.n]);
+    return ctx.back(`/tests/${t.n}/writing`, 'ok', ctx.user.premium ? 'Submitted! Your teacher feedback will appear on your dashboard.' : 'Submitted and saved to your dashboard. Upgrade to Premium for teacher feedback.');
   }, { auth: true });
-  on('GET', '/practice/speaking', (ctx) => V.speaking(ctx, unlocked(ctx, SPEAKING)), { auth: true });
+  on('GET', '/tests/:n/speaking', (ctx, p) => { const t = openTest(ctx, p.n); if (!t) return; return V.speaking(ctx, t); }, { auth: true });
 
   /* admin */
   on('GET', '/admin', async (ctx) => {
@@ -201,21 +217,27 @@ async function createApp(options = {}) {
     return ctx.back('/admin/users', 'ok', 'User deleted.');
   }, { admin: true });
 
-  on('GET', '/admin/questions', async (ctx) => V.adminQuestions(ctx, await db.all('SELECT id, section, prompt, premium, sort FROM questions ORDER BY section DESC, sort, id')), { admin: true });
-  on('GET', '/admin/questions/new', (ctx) => V.adminQuestionForm(ctx, { section: 'reading', options: ['', '', '', ''], answer: 0, premium: 1, sort: 999 }), { admin: true });
+  on('GET', '/admin/questions', async (ctx) => {
+    const nums = (await db.all('SELECT DISTINCT test_no FROM questions ORDER BY test_no')).map((r) => Number(r.test_no));
+    const cur = Number(ctx.query.get('test')) || nums[0] || 1;
+    const list = await db.all('SELECT id, section, prompt, sort FROM questions WHERE test_no = $1 ORDER BY section DESC, sort, id', [cur]);
+    return V.adminQuestions(ctx, list, nums.length ? nums : [1], cur);
+  }, { admin: true });
+  on('GET', '/admin/questions/new', (ctx) => V.adminQuestionForm(ctx, { test_no: Number(ctx.query.get('test')) || 1, section: 'reading', options: ['', '', '', ''], answer: 0, sort: 999 }), { admin: true });
   const readQuestion = (b) => {
     const q = { section: b.section === 'listening' ? 'listening' : 'reading', passage: clean(b.passage, 4000), prompt: clean(b.prompt, 500),
       options: [0, 1, 2, 3].map((j) => clean(b['o' + j], 300)), answer: Math.min(3, Math.max(0, Number(b.answer) || 0)),
-      explanation: clean(b.explanation, 2000), premium: b.premium === '1' ? 1 : 0, sort: Number.isFinite(Number(b.sort)) ? Math.trunc(Number(b.sort)) : 999 };
-    const ok = q.prompt && q.options.every(Boolean) && (q.section === 'reading' || q.passage);
-    return ok ? q : null;
+      explanation: clean(b.explanation, 2000), sort: Number.isFinite(Number(b.sort)) ? Math.trunc(Number(b.sort)) : 999,
+      test_no: Math.min(99, Math.max(1, Math.trunc(Number(b.test_no)) || 1)) };
+    q.premium = q.test_no > FREE_TESTS ? 1 : 0;
+    return q.prompt && q.options.every(Boolean) ? q : null;
   };
   on('POST', '/admin/questions/new', async (ctx) => {
     const q = readQuestion(ctx.body);
     if (!q) return ctx.render(400, V.adminQuestionForm({ ...ctx, flash: { type: 'err', text: 'Fill in the question and all four answers (and the script for listening).' } }, { ...ctx.body, options: [0, 1, 2, 3].map((j) => ctx.body['o' + j]) }));
-    await db.run('INSERT INTO questions (section, passage, prompt, options, answer, explanation, premium, sort) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-      [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, q.premium, q.sort]);
-    return ctx.back('/admin/questions', 'ok', 'Question added.');
+    await db.run('INSERT INTO questions (section, passage, prompt, options, answer, explanation, premium, sort, test_no) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, q.premium, q.sort, q.test_no]);
+    return ctx.back(`/admin/questions?test=${q.test_no}`, 'ok', 'Question added.');
   }, { admin: true });
   on('GET', '/admin/questions/:id', async (ctx, p) => {
     const x = await db.get('SELECT * FROM questions WHERE id = $1', [p.id]);
@@ -225,13 +247,14 @@ async function createApp(options = {}) {
   on('POST', '/admin/questions/:id', async (ctx, p) => {
     const q = readQuestion(ctx.body);
     if (!q) return ctx.render(400, V.adminQuestionForm({ ...ctx, flash: { type: 'err', text: 'Fill in the question and all four answers (and the script for listening).' } }, { ...ctx.body, id: p.id, options: [0, 1, 2, 3].map((j) => ctx.body['o' + j]) }));
-    await db.run('UPDATE questions SET section = $1, passage = $2, prompt = $3, options = $4, answer = $5, explanation = $6, premium = $7, sort = $8 WHERE id = $9',
-      [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, q.premium, q.sort, p.id]);
-    return ctx.back('/admin/questions', 'ok', 'Question saved.');
+    await db.run('UPDATE questions SET section = $1, passage = $2, prompt = $3, options = $4, answer = $5, explanation = $6, premium = $7, sort = $8, test_no = $9 WHERE id = $10',
+      [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, q.premium, q.sort, q.test_no, p.id]);
+    return ctx.back(`/admin/questions?test=${q.test_no}`, 'ok', 'Question saved.');
   }, { admin: true });
   on('POST', '/admin/questions/:id/delete', async (ctx, p) => {
+    const q = await db.get('SELECT test_no FROM questions WHERE id = $1', [p.id]);
     await db.run('DELETE FROM questions WHERE id = $1', [p.id]);
-    return ctx.back('/admin/questions', 'ok', 'Question deleted.');
+    return ctx.back(`/admin/questions?test=${q ? q.test_no : 1}`, 'ok', 'Question deleted.');
   }, { admin: true });
 
   on('GET', '/admin/submissions', async (ctx) => {
@@ -331,13 +354,19 @@ async function createApp(options = {}) {
 }
 
 async function seed(db) {
-  const n = Number((await db.get('SELECT COUNT(*) AS n FROM questions')).n);
-  if (n > 0) return;
-  let sort = 10;
-  for (const q of QUESTIONS) {
-    await db.run('INSERT INTO questions (section, passage, prompt, options, answer, explanation, premium, sort) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-      [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, q.premium, sort]);
-    sort += 10;
+  // One-time cleanup of the first release's loose practice questions.
+  if (!(await db.get("SELECT v FROM meta WHERE k = 'mocktests'"))) {
+    await db.run('DELETE FROM questions');
+    await db.run("INSERT INTO meta (k, v) VALUES ('mocktests', '1')");
+  }
+  // Load any mock test that is not in the database yet (admin edits are never overwritten).
+  for (const t of TESTS) {
+    const have = Number((await db.get('SELECT COUNT(*) AS n FROM questions WHERE test_no = $1', [t.n])).n);
+    if (have > 0) continue;
+    for (const q of t.questions) {
+      await db.run('INSERT INTO questions (section, passage, prompt, options, answer, explanation, premium, sort, test_no) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, t.premium ? 1 : 0, q.sort, t.n]);
+    }
   }
 }
 
