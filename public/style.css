@@ -99,3 +99,6 @@ body.no-en .prose .en{display:none}
 .prose details.story>summary::before{content:"▸ ";color:var(--red)}
 .prose details.story[open]>summary::before{content:"▾ "}
 .prose details.story>summary .en{border:0;padding:0}
+.doc{white-space:pre-line}
+.parthead{margin:34px 0 6px;padding:12px 16px;border-radius:12px;background:var(--navy);color:#fff}
+.parthead b{display:block;font-size:17px}.parthead span{display:block;font-size:14px;opacity:.85;margin-top:2px}

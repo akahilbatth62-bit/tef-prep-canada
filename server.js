@@ -68,7 +68,9 @@ async function createApp(options = {}) {
   const canOpen = (user, t) => !t.premium || (user && (user.premium || user.role === 'admin'));
   async function questions(n, section) {
     const rows = await db.all('SELECT * FROM questions WHERE test_no = $1 AND section = $2 ORDER BY sort, id', [n, section]);
-    return rows.map((q) => ({ ...q, id: Number(q.id), answer: Number(q.answer), options: JSON.parse(q.options) }));
+    const t = byNumber(n);
+    const partOf = (sort) => { const m = t && t.questions.find((x) => x.section === section && x.sort === Number(sort)); return m ? m.part : ''; };
+    return rows.map((q) => ({ ...q, id: Number(q.id), answer: Number(q.answer), options: JSON.parse(q.options), part: partOf(q.sort) }));
   }
   async function bestScores(userId) {
     const rows = await db.all('SELECT test_no, section, MAX(score * 100 / total) AS best FROM attempts WHERE user_id = $1 GROUP BY test_no, section', [userId]);
@@ -373,7 +375,11 @@ async function seed(db) {
   // Load any mock test that is not in the database yet (admin edits are never overwritten).
   for (const t of TESTS) {
     const have = Number((await db.get('SELECT COUNT(*) AS n FROM questions WHERE test_no = $1', [t.n])).n);
-    if (have > 0) continue;
+    // When a test file changes, reload that test's questions from the file.
+    const key = `testver_${t.n}`, ver = await db.get('SELECT v FROM meta WHERE k = $1', [key]);
+    if (have > 0 && ver && ver.v === t.version) continue;
+    await db.run('DELETE FROM questions WHERE test_no = $1', [t.n]);
+    if (ver) await db.run('UPDATE meta SET v = $1 WHERE k = $2', [t.version, key]); else await db.run('INSERT INTO meta (k, v) VALUES ($1, $2)', [key, t.version]);
     for (const q of t.questions) {
       await db.run('INSERT INTO questions (section, passage, prompt, options, answer, explanation, premium, sort, test_no) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
         [q.section, q.passage, q.prompt, JSON.stringify(q.options), q.answer, q.explanation, t.premium ? 1 : 0, q.sort, t.n]);
