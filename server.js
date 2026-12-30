@@ -272,9 +272,12 @@ async function createApp(options = {}) {
   }, { admin: true });
 
   const guideHtml = (f) => fs.readFileSync(path.join(__dirname, 'content', 'guides', f), 'utf8');
-  const GUIDES = { strategy: guideHtml('strategy.html'), models: guideHtml('models.html') };
+  const GUIDES = { strategy: guideHtml('strategy.html'), models: guideHtml('models.html'), practice: guideHtml('practice.html'), corrections: guideHtml('corrections.html'), resources: guideHtml('resources.html') };
   on('GET', '/guides', (ctx) => V.guidesIndex(ctx));
   on('GET', '/guides/strategy', (ctx) => V.guidePage(ctx, 'TEF Canada strategy guide', GUIDES.strategy));
+  on('GET', '/guides/practice', (ctx) => V.guidePage(ctx, 'Practice topics bank', GUIDES.practice));
+  on('GET', '/guides/corrections', (ctx) => V.guidePage(ctx, 'Common corrections', GUIDES.corrections));
+  on('GET', '/guides/resources', (ctx) => V.guidePage(ctx, 'Free study resources', GUIDES.resources));
   on('GET', '/guides/model-answers', (ctx) => {
     if (!(ctx.user.premium || ctx.user.role === 'admin')) return ctx.back('/pricing', 'err', 'The model answers library is part of Premium.');
     return V.guidePage(ctx, 'Model answers library', GUIDES.models);
