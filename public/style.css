@@ -102,3 +102,14 @@ body.no-en .prose .en{display:none}
 .doc{white-space:pre-line}
 .parthead{margin:34px 0 6px;padding:12px 16px;border-radius:12px;background:var(--navy);color:#fff}
 .parthead b{display:block;font-size:17px}.parthead span{display:block;font-size:14px;opacity:.85;margin-top:2px}
+
+.player{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:22px 0 10px}
+.pl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pl-row button{min-height:42px;padding:0 14px}.pl-row select{width:auto;min-height:42px}
+.linkish{background:none;border:0;color:var(--red);padding:8px 0 0;min-height:0;cursor:pointer;text-decoration:underline}
+.pl-tr{margin-top:8px;padding:10px 12px;background:var(--soft);border-radius:10px;font-size:15px}.pl-tr p{margin:4px 0}.pl-tr span{cursor:pointer;border-radius:4px}.pl-tr span.now{background:#d52b1e33}
+.pl-help select{width:auto;max-width:100%;margin-left:6px}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.pic{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px solid var(--line);border-radius:14px;padding:14px 8px;cursor:pointer;background:var(--card)}
+.pic input{position:absolute;opacity:0;width:1px;height:1px}.pic:has(input:checked){border-color:var(--red);background:var(--soft)}.pic:has(input:focus-visible){outline:3px solid var(--red)}
+.scene{font-size:clamp(34px,7vw,48px);line-height:1.2;letter-spacing:4px;text-align:center}.scene.sm{font-size:26px;letter-spacing:2px;vertical-align:middle}
+.pic-n{font-weight:600;font-size:14px}

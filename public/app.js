@@ -32,24 +32,85 @@
     ta.addEventListener('input', draw); draw();
   });
 
-  // Listening: read the script aloud with the device's French voice.
-  document.querySelectorAll('[data-say]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      try {
-        const synth = window.speechSynthesis;
-        synth.cancel();
-        const u = new SpeechSynthesisUtterance(btn.dataset.say);
-        u.lang = 'fr-CA'; u.rate = 0.95;
-        const v = synth.getVoices().find((x) => /^fr/i.test(x.lang));
-        if (v) u.voice = v;
-        synth.speak(u);
-        btn.dataset.played = String(Number(btn.dataset.played || 0) + 1);
-      } catch (e) {
-        btn.textContent = 'Audio is not available on this device';
-        btn.disabled = true;
+  // Listening player: speaks the script sentence by sentence, with back/forward, speed and a transcript.
+  const players = document.querySelectorAll('.player');
+  if (players.length) {
+    const synth = window.speechSynthesis;
+    const voiceSel = document.getElementById('pl-voice');
+    let voices = [];
+    const loadVoices = () => {
+      if (!synth) return;
+      const fr = synth.getVoices().filter((v) => /^fr/i.test(v.lang));
+      const score = (v) => (/CA/i.test(v.lang) ? 4 : 0) + (/natural|online|neural|premium|enhanced/i.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 1 : 0);
+      voices = fr.sort((x, y) => score(y) - score(x));
+      if (voiceSel && voiceSel.options.length === 1) {
+        voices.forEach((v, i) => voiceSel.add(new Option(`${v.name} (${v.lang})`, String(i))));
+        const saved = localStorage.getItem('plVoice');
+        if (saved && voices.some((v) => v.name === saved)) voiceSel.value = String(voices.findIndex((v) => v.name === saved));
       }
+    };
+    if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+    if (voiceSel) voiceSel.addEventListener('change', () => { const v = voices[Number(voiceSel.value)]; if (v) localStorage.setItem('plVoice', v.name); else localStorage.removeItem('plVoice'); });
+    const LABEL = /^([A-ZÀ-Ý][\wÀ-ÿ'’-]*(?: [\wÀ-ÿ'’-]+){0,2}) : (.*)$/;
+    const parse = (script) => {
+      const segs = []; const labels = {}; let dash = 0;
+      script.split('\n').forEach((raw, li) => {
+        let line = raw.trim(); if (!line) return;
+        let spk = 0, label = '';
+        const m = line.match(LABEL);
+        if (m && m[1].length < 26) { label = m[1]; line = m[2]; if (!(label in labels)) labels[label] = Object.keys(labels).length; spk = labels[label]; }
+        else if (/^[—–-] /.test(line)) { line = line.replace(/^[—–-] /, ''); spk = dash++ % 2; label = '—'; }
+        const fem = /(ante|euse|ère|rice|ienne|e)$/i.test(label) && label !== '—';
+        line.split(/(?<=[.!?…»])\s+(?=[«A-ZÀ-Ý0-9—])/).forEach((t, k) => segs.push({ text: t, spk, fem, line: li, label: k === 0 ? label : '' }));
+      });
+      return segs;
+    };
+    let current = null;
+    players.forEach((el) => {
+      const segs = parse(el.dataset.script);
+      const btn = (k) => el.querySelector(`[data-pl="${k}"]`);
+      const pos = el.querySelector('.pl-pos'), tr = el.querySelector('.pl-tr'), rate = btn('rate'), play = btn('play');
+      const playLabel = play.textContent;
+      let i = 0, playing = false, token = 0;
+      // transcript
+      let lastLine = -1, p = null;
+      segs.forEach((sg, k) => {
+        if (sg.line !== lastLine) { p = document.createElement('p'); tr.appendChild(p); lastLine = sg.line; if (sg.label) { const b = document.createElement('b'); b.textContent = sg.label === '—' ? '— ' : sg.label + ' : '; p.appendChild(b); } }
+        const s = document.createElement('span'); s.textContent = sg.text + ' '; s.dataset.k = k; s.tabIndex = 0; p.appendChild(s);
+        s.addEventListener('click', () => { i = k; start(); });
+      });
+      const mark = () => {
+        pos.textContent = `${Math.min(i + 1, segs.length)} / ${segs.length}`;
+        tr.querySelectorAll('span').forEach((s) => s.classList.toggle('now', Number(s.dataset.k) === i && playing));
+      };
+      const stop = () => { playing = false; token++; if (synth) synth.cancel(); play.textContent = playLabel; mark(); };
+      const speak = () => {
+        if (!synth) { play.textContent = 'Audio not available on this device'; play.disabled = true; return; }
+        if (i >= segs.length) { i = segs.length - 1; stop(); return; }
+        const my = ++token; const sg = segs[i];
+        const u = new SpeechSynthesisUtterance(sg.text);
+        u.lang = 'fr-CA'; u.rate = Number(rate.value);
+        const chosen = voiceSel && voiceSel.value !== '' ? voices[Number(voiceSel.value)] : null;
+        const pool = chosen ? [chosen, ...voices.filter((v) => v !== chosen)] : voices;
+        if (pool.length > 1) u.voice = pool[sg.spk % Math.min(pool.length, 3)];
+        else if (pool.length) u.voice = pool[0];
+        u.pitch = pool.length > 1 && sg.spk ? 1 : [1, 0.8, 1.2][sg.spk % 3] * (sg.fem ? 1.08 : 1);
+        u.onend = () => { if (my !== token || !playing) return; i++; if (i < segs.length) { mark(); setTimeout(speak, 250); } else { i = 0; stop(); } };
+        u.onerror = () => { if (my === token) stop(); };
+        mark(); synth.speak(u);
+      };
+      const start = () => { if (current && current !== stopAll) current(); current = stopAll; token++; if (synth) synth.cancel(); playing = true; play.textContent = '⏸ Pause'; setTimeout(speak, 60); };
+      const stopAll = () => stop();
+      play.addEventListener('click', () => (playing ? stop() : start()));
+      btn('prev').addEventListener('click', () => { i = Math.max(0, i - 1); playing ? start() : mark(); });
+      btn('next').addEventListener('click', () => { i = Math.min(segs.length - 1, i + 1); playing ? start() : mark(); });
+      btn('restart').addEventListener('click', () => { i = 0; start(); });
+      rate.addEventListener('change', () => { if (playing) start(); });
+      btn('tr').addEventListener('click', (e) => { tr.hidden = !tr.hidden; e.target.textContent = tr.hidden ? 'Show transcript' : 'Hide transcript'; });
+      mark();
     });
-  });
+    window.addEventListener('pagehide', () => synth && synth.cancel());
+  }
 
   // NCLC calculator
   const table = document.getElementById('nclc-table');
