@@ -120,3 +120,5 @@ body.no-en .prose .en{display:none}
 .q label.pic:has(input:checked){border-color:var(--red);background:var(--soft)}
 .q .scene{white-space:nowrap;letter-spacing:2px}
 @media (max-width:480px){.q .scene{font-size:30px;letter-spacing:0}}
+
+.pill.warn{background:#d52b1e33;color:inherit}.give{display:flex;gap:6px;align-items:center}.give select{width:auto;min-height:36px;padding:4px 8px}

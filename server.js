@@ -105,7 +105,7 @@ async function createApp(options = {}) {
     const name = clean(ctx.body.name, 80), email = clean(ctx.body.email, 200).toLowerCase(), password = String(ctx.body.password || '');
     if (!name || !validEmail(email)) return ctx.render(400, V.authForm({ ...ctx, flash: { type: 'err', text: 'Please enter your name and a valid email.' } }, 'signup', { name, email }));
     if (password.length < 8 || password.length > 200) return ctx.render(400, V.authForm({ ...ctx, flash: { type: 'err', text: 'Your password needs at least 8 characters.' } }, 'signup', { name, email }));
-    if (auth.rateLimited('signup:' + ctx.ip, 10, 60 * 60e3)) return ctx.render(429, V.authForm({ ...ctx, flash: { type: 'err', text: 'Too many sign-ups from this connection. Try again later.' } }, 'signup', { name, email }));
+    if (auth.rateLimited('signup:' + ctx.ip, Number(process.env.SIGNUP_LIMIT) || 10, 60 * 60e3)) return ctx.render(429, V.authForm({ ...ctx, flash: { type: 'err', text: 'Too many sign-ups from this connection. Try again later.' } }, 'signup', { name, email }));
     if (await db.get('SELECT id FROM users WHERE email = $1', [email])) return ctx.render(400, V.authForm({ ...ctx, flash: { type: 'err', text: 'An account with this email already exists. Try logging in.' } }, 'signup', { name, email }));
     const role = ADMIN_EMAIL && email === ADMIN_EMAIL ? 'admin' : 'student';
     const row = await db.get('INSERT INTO users (email, name, pass, role, premium, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
@@ -195,7 +195,20 @@ async function createApp(options = {}) {
       openMsgs: await n('SELECT COUNT(*) AS n FROM messages WHERE handled = 0'),
     });
   }, { admin: true });
-  on('GET', '/admin/users', async (ctx) => V.adminUsers(ctx, await db.all('SELECT id, email, name, role, premium, active, created_at FROM users ORDER BY id DESC')), { admin: true });
+  on('GET', '/admin/users', async (ctx) => {
+    const users = await db.all('SELECT id, email, name, role, premium, premium_until, active, created_at, last_login FROM users ORDER BY id DESC');
+    const since = new Date(Date.now() - 7 * 864e5).toISOString();
+    const rows = await db.all('SELECT user_id, ip, device FROM logins WHERE created_at > $1', [since]);
+    const act = {};
+    for (const r of rows) { const a = (act[r.user_id] ||= { logins: 0, ips: new Set(), devices: new Set() }); a.logins++; a.ips.add(r.ip); a.devices.add(r.device); }
+    for (const u of users) { const a = act[u.id]; u.week = a ? { logins: a.logins, places: a.ips.size, devices: a.devices.size } : { logins: 0, places: 0, devices: 0 }; }
+    return V.adminUsers(ctx, users);
+  }, { admin: true });
+  on('GET', '/admin/users/:id/logins', async (ctx, p) => {
+    const u = await db.get('SELECT id, name, email FROM users WHERE id = $1', [p.id]);
+    if (!u) return ctx.notFound();
+    return V.adminLogins(ctx, u, await db.all('SELECT ip, device, created_at FROM logins WHERE user_id = $1 ORDER BY id DESC LIMIT 100', [u.id]));
+  }, { admin: true });
   const studentOr404 = async (ctx, id) => {
     const u = await db.get('SELECT id, role, premium, active FROM users WHERE id = $1', [id]);
     if (!u || u.role === 'admin') { ctx.notFound(); return null; }
@@ -203,14 +216,25 @@ async function createApp(options = {}) {
   };
   on('POST', '/admin/users/:id/premium', async (ctx, p) => {
     const u = await studentOr404(ctx, p.id); if (!u) return;
-    await db.run('UPDATE users SET premium = $1 WHERE id = $2', [Number(u.premium) ? 0 : 1, u.id]);
-    return ctx.back('/admin/users', 'ok', Number(u.premium) ? 'Premium removed.' : 'Premium activated.');
+    const months = Number(ctx.body.months);
+    if (ctx.body.action === 'remove') {
+      await db.run('UPDATE users SET premium = 0, premium_until = NULL WHERE id = $1', [u.id]);
+      return ctx.back('/admin/users', 'ok', 'Premium removed.');
+    }
+    const until = [1, 3, 6, 12].includes(months) ? new Date(Date.now() + months * 30.44 * 864e5).toISOString() : null;
+    await db.run('UPDATE users SET premium = 1, premium_until = $1 WHERE id = $2', [until, u.id]);
+    return ctx.back('/admin/users', 'ok', until ? `Premium activated until ${until.slice(0, 10)}.` : 'Premium activated with no end date.');
   }, { admin: true });
   on('POST', '/admin/users/:id/active', async (ctx, p) => {
     const u = await studentOr404(ctx, p.id); if (!u) return;
     await db.run('UPDATE users SET active = $1 WHERE id = $2', [Number(u.active) ? 0 : 1, u.id]);
     if (Number(u.active)) await db.run('DELETE FROM sessions WHERE user_id = $1', [u.id]);
     return ctx.back('/admin/users', 'ok', Number(u.active) ? 'Account disabled.' : 'Account enabled.');
+  }, { admin: true });
+  on('POST', '/admin/users/:id/logout', async (ctx, p) => {
+    const u = await studentOr404(ctx, p.id); if (!u) return;
+    await db.run('DELETE FROM sessions WHERE user_id = $1', [u.id]);
+    return ctx.back('/admin/users', 'ok', 'Logged out of every device.');
   }, { admin: true });
   on('POST', '/admin/users/:id/delete', async (ctx, p) => {
     const u = await studentOr404(ctx, p.id); if (!u) return;
@@ -302,7 +326,9 @@ async function createApp(options = {}) {
     }
 
     const cookies = parseCookies(req.headers.cookie);
-    const session = await auth.loadSession(db, cookies.sid);
+    let session = await auth.loadSession(db, cookies.sid);
+    const replaced = !!(session && session.replaced);
+    if (replaced) session = null;
     const ctx = {
       req, res, query: url.searchParams, path: url.pathname,
       ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
@@ -312,6 +338,10 @@ async function createApp(options = {}) {
     };
     const outHeaders = {};
     if (ctx.flash) outHeaders['Set-Cookie'] = cookie('flash', '', 0);
+    if (replaced) {
+      outHeaders['Set-Cookie'] = [cookie('sid', '', 0), flashCookie('err', 'You were logged out because your account was signed in on another device. Each account works on one device at a time.')];
+      if (req.method === 'GET') return redirect(res, '/login', outHeaders);
+    }
     // Visitors without a session get an anonymous CSRF token in a cookie (double-submit).
     if (!ctx.csrf) {
       ctx.csrf = /^[a-f0-9]{64}$/.test(cookies.acsrf || '') ? cookies.acsrf : auth.token();
@@ -327,7 +357,13 @@ async function createApp(options = {}) {
     ctx.notFound = () => ctx.render(404, V.errorPage(ctx, 404, "We couldn't find that page."));
     ctx.login = async (userId, to, welcome) => {
       if (ctx.sid) await auth.destroySession(db, ctx.sid);
-      const s = await auth.createSession(db, userId);
+      const who = await db.get('SELECT role FROM users WHERE id = $1', [userId]);
+      const s = await auth.createSession(db, userId, { single: !who || who.role !== 'admin' });
+      const ua = String(ctx.req.headers['user-agent'] || '');
+      const device = /iphone|ipad/i.test(ua) ? 'iPhone/iPad' : /android/i.test(ua) ? 'Android' : /mac os/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : /linux/i.test(ua) ? 'Linux' : 'Other';
+      const browser = /edg\//i.test(ua) ? 'Edge' : /chrome\//i.test(ua) ? 'Chrome' : /firefox\//i.test(ua) ? 'Firefox' : /safari\//i.test(ua) ? 'Safari' : '';
+      await db.run('INSERT INTO logins (user_id, ip, device, created_at) VALUES ($1, $2, $3, $4)', [userId, ctx.ip.slice(0, 64), `${device}${browser ? ' · ' + browser : ''}`, now()]);
+      await db.run('UPDATE users SET last_login = $1 WHERE id = $2', [now(), userId]);
       const set = [cookie('sid', s.id, 14 * 86400), cookie('acsrf', '', 0)];
       if (welcome) set.push(flashCookie('ok', welcome));
       ctx.go(to, { 'Set-Cookie': set });

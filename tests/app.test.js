@@ -1,5 +1,6 @@
 'use strict';
 process.env.ADMIN_EMAIL = 'boss@example.com';
+process.env.SIGNUP_LIMIT = '100';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../server');
@@ -189,4 +190,35 @@ test('mock test 1 shows the TEF exam parts in order', async () => {
   assert.equal((r.html.match(/<fieldset class="q"/g) || []).length, 40);
   const l = await b.get('/tests/1/listening');
   assert.deepEqual([...l.html.matchAll(/<div class="parthead"><b>Partie ([A-D])/g)].map((m) => m[1]), ['A', 'B', 'C', 'D']);
+});
+
+test('an account works on one device at a time', async () => {
+  const a = browser();
+  await signup(a, 'Solo', 'solo@example.com');
+  assert.equal((await a.get('/dashboard')).res.status, 200);
+  const b = browser();
+  await b.page('/login');
+  await b.post('/login', { email: 'solo@example.com', password: 'correct horse 1' });
+  assert.equal((await b.get('/dashboard')).res.status, 200);
+  const kicked = await a.get('/dashboard');
+  assert.equal(kicked.res.status, 303);
+  assert.equal(kicked.res.headers.get('location'), '/login');
+});
+
+test('admin can give Premium with an end date and see login activity', async () => {
+  const s = browser();
+  await signup(s, 'Friend', 'friend@example.com');
+  const adm = browser();
+  await adm.page('/login');
+  await adm.post('/login', { email: 'boss@example.com', password: 'correct horse 1' });
+  const list = await adm.page('/admin/users');
+  const row = list.html.split('<tr>').find((r) => r.includes('friend@example.com'));
+  const id = row.match(/\/admin\/users\/(\d+)\/premium/)[1];
+  assert.match(row, /1 logins/);
+  await adm.post(`/admin/users/${id}/premium`, { months: '3' });
+  const after = await adm.page('/admin/users');
+  assert.match(after.html, /until \d{4}-\d{2}-\d{2}/);
+  assert.equal((await s.get('/tests/2/reading')).res.status, 200);
+  const hist = await adm.get(`/admin/users/${id}/logins`);
+  assert.equal(hist.res.status, 200);
 });
