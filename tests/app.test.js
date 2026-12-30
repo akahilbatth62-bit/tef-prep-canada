@@ -222,3 +222,35 @@ test('admin can give Premium with an end date and see login activity', async () 
   const hist = await adm.get(`/admin/users/${id}/logins`);
   assert.equal(hist.res.status, 200);
 });
+
+test('email code: sign-up verification and password reset', async () => {
+  const mail = require('../lib/mail');
+  process.env.MAIL_TEST = '1';
+  try {
+    const b = browser();
+    await b.page('/signup');
+    const r = await b.post('/signup', { name: 'Coded', email: 'coded@example.com', password: 'correct horse 1' });
+    assert.match(r.html, /Check your email/);
+    assert.equal((await b.get('/dashboard')).res.status, 303);
+    const code = mail.outbox.at(-1).text.match(/code is: (\d{6})/)[1];
+    b.lastCsrf = b.csrf(r.html) || b.lastCsrf;
+    const bad = await b.post('/signup/verify', { email: 'coded@example.com', code: '000000' === code ? '111111' : '000000' });
+    assert.match(bad.html, /not right/);
+    const ok = await b.post('/signup/verify', { email: 'coded@example.com', code });
+    assert.equal(ok.res.status, 303);
+    assert.equal((await b.get('/dashboard')).res.status, 200);
+
+    const c = browser();
+    await c.page('/forgot');
+    const f = await c.post('/forgot', { email: 'coded@example.com' });
+    assert.match(f.html, /Reset your password/);
+    const rc = mail.outbox.at(-1).text.match(/code is: (\d{6})/)[1];
+    c.lastCsrf = c.csrf(f.html) || c.lastCsrf;
+    const done = await c.post('/reset', { email: 'coded@example.com', code: rc, password: 'new horse 22' });
+    assert.equal(done.res.status, 303);
+    const d = browser();
+    await d.page('/login');
+    const li = await d.post('/login', { email: 'coded@example.com', password: 'new horse 22' });
+    assert.equal(li.res.status, 303);
+  } finally { delete process.env.MAIL_TEST; }
+});

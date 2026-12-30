@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const dbLib = require('./lib/db');
 const auth = require('./lib/auth');
+const mail = require('./lib/mail');
 const V = require('./lib/views');
 const { TESTS, FREE_TESTS, byNumber, writingTask } = require('./lib/tests');
 
@@ -101,16 +102,88 @@ async function createApp(options = {}) {
   /* auth */
   on('GET', '/signup', (ctx) => (ctx.user ? ctx.go('/dashboard') : V.authForm(ctx, 'signup')));
   on('GET', '/login', (ctx) => (ctx.user ? ctx.go('/dashboard') : V.authForm(ctx, 'login')));
+  // One-time email codes (sign-up verification and password reset).
+  const sha = (x) => require('node:crypto').createHash('sha256').update(String(x)).digest('hex');
+  const newCode = async (email, purpose, data = '') => {
+    const code = String(require('node:crypto').randomInt(0, 1e6)).padStart(6, '0');
+    await db.run('DELETE FROM codes WHERE email = $1 AND purpose = $2', [email, purpose]);
+    await db.run('INSERT INTO codes (email, purpose, code_hash, data, expires_at, tries) VALUES ($1, $2, $3, $4, $5, 0)',
+      [email, purpose, sha(code), data, new Date(Date.now() + 15 * 60e3).toISOString()]);
+    return code;
+  };
+  // Returns the stored row when the code matches, otherwise an error message.
+  const checkCode = async (email, purpose, code) => {
+    const row = await db.get('SELECT * FROM codes WHERE email = $1 AND purpose = $2', [email, purpose]);
+    if (!row || row.expires_at < now()) return { err: 'This code has expired. Ask for a new one.' };
+    if (Number(row.tries) >= 5) return { err: 'Too many wrong codes. Ask for a new one.' };
+    if (sha(String(code).replace(/\D/g, '')) !== row.code_hash) {
+      await db.run('UPDATE codes SET tries = tries + 1 WHERE email = $1 AND purpose = $2', [email, purpose]);
+      return { err: 'That code is not right. Check the email and try again.' };
+    }
+    await db.run('DELETE FROM codes WHERE email = $1 AND purpose = $2', [email, purpose]);
+    return { row };
+  };
+  const createUser = async (ctx, name, email, passHash) => {
+    const role = ADMIN_EMAIL && email === ADMIN_EMAIL ? 'admin' : 'student';
+    const row = await db.get('INSERT INTO users (email, name, pass, role, premium, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [email, name, passHash, role, role === 'admin' ? 1 : 0, now()]);
+    return ctx.login(Number(row.id), role === 'admin' ? '/admin' : '/tests/1', `Welcome, ${name.split(' ')[0]}! Your account is ready.`);
+  };
+  const sendSignupCode = async (email, name, passHash) => {
+    const code = await newCode(email, 'signup', JSON.stringify({ name, pass: passHash }));
+    return mail.send(email, `${code} is your TEF Prep Canada code`, `Bonjour ${name.split(' ')[0]},\n\nYour verification code is: ${code}\n\nIt expires in 15 minutes. If you didn't try to create an account, you can ignore this email.\n\nTEF Prep Canada`);
+  };
   on('POST', '/signup', async (ctx) => {
     const name = clean(ctx.body.name, 80), email = clean(ctx.body.email, 200).toLowerCase(), password = String(ctx.body.password || '');
     if (!name || !validEmail(email)) return ctx.render(400, V.authForm({ ...ctx, flash: { type: 'err', text: 'Please enter your name and a valid email.' } }, 'signup', { name, email }));
     if (password.length < 8 || password.length > 200) return ctx.render(400, V.authForm({ ...ctx, flash: { type: 'err', text: 'Your password needs at least 8 characters.' } }, 'signup', { name, email }));
     if (auth.rateLimited('signup:' + ctx.ip, Number(process.env.SIGNUP_LIMIT) || 10, 60 * 60e3)) return ctx.render(429, V.authForm({ ...ctx, flash: { type: 'err', text: 'Too many sign-ups from this connection. Try again later.' } }, 'signup', { name, email }));
     if (await db.get('SELECT id FROM users WHERE email = $1', [email])) return ctx.render(400, V.authForm({ ...ctx, flash: { type: 'err', text: 'An account with this email already exists. Try logging in.' } }, 'signup', { name, email }));
-    const role = ADMIN_EMAIL && email === ADMIN_EMAIL ? 'admin' : 'student';
-    const row = await db.get('INSERT INTO users (email, name, pass, role, premium, created_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-      [email, name, auth.hashPassword(password), role, role === 'admin' ? 1 : 0, now()]);
-    return ctx.login(Number(row.id), role === 'admin' ? '/admin' : '/tests/1', `Welcome, ${name.split(' ')[0]}! Your account is ready.`);
+    if (!mail.enabled()) return createUser(ctx, name, email, auth.hashPassword(password));
+    if (!(await sendSignupCode(email, name, auth.hashPassword(password)))) return ctx.render(502, V.authForm({ ...ctx, flash: { type: 'err', text: "We couldn't send the email. Check the address and try again." } }, 'signup', { name, email }));
+    return ctx.render(200, V.codeForm(ctx, 'signup', email));
+  });
+  on('POST', '/signup/verify', async (ctx) => {
+    const email = clean(ctx.body.email, 200).toLowerCase();
+    const r = await checkCode(email, 'signup', ctx.body.code);
+    if (r.err) return ctx.render(400, V.codeForm({ ...ctx, flash: { type: 'err', text: r.err } }, 'signup', email));
+    if (await db.get('SELECT id FROM users WHERE email = $1', [email])) return ctx.back('/login', 'ok', 'Your account already exists. Log in.');
+    const d = JSON.parse(r.row.data);
+    return createUser(ctx, d.name, email, d.pass);
+  });
+  on('POST', '/signup/resend', async (ctx) => {
+    const email = clean(ctx.body.email, 200).toLowerCase();
+    if (auth.rateLimited('resend:' + email, 3, 15 * 60e3)) return ctx.render(429, V.codeForm({ ...ctx, flash: { type: 'err', text: 'Please wait a few minutes before asking for another code.' } }, 'signup', email));
+    const row = await db.get("SELECT data FROM codes WHERE email = $1 AND purpose = 'signup'", [email]);
+    if (!row) return ctx.back('/signup', 'err', 'Please start again.');
+    const d = JSON.parse(row.data);
+    await sendSignupCode(email, d.name, d.pass);
+    return ctx.render(200, V.codeForm({ ...ctx, flash: { type: 'ok', text: 'A new code is on its way.' } }, 'signup', email));
+  });
+  on('GET', '/forgot', (ctx) => (ctx.user ? ctx.go('/dashboard') : V.forgotForm(ctx)));
+  on('POST', '/forgot', async (ctx) => {
+    const email = clean(ctx.body.email, 200).toLowerCase();
+    if (!mail.enabled()) return ctx.back('/contact?topic=password', 'err', 'Password reset by email is not set up yet. Send us a message and we will help you.');
+    if (!validEmail(email)) return ctx.render(400, V.forgotForm({ ...ctx, flash: { type: 'err', text: 'Please enter a valid email.' } }));
+    if (!auth.rateLimited('forgot:' + email, 3, 15 * 60e3)) {
+      const u = await db.get('SELECT id, name, active FROM users WHERE email = $1', [email]);
+      if (u && Number(u.active)) {
+        const code = await newCode(email, 'reset');
+        await mail.send(email, `${code} is your TEF Prep Canada reset code`, `Bonjour ${u.name.split(' ')[0]},\n\nYour password reset code is: ${code}\n\nIt expires in 15 minutes. If you didn't ask to reset your password, ignore this email; your password stays the same.\n\nTEF Prep Canada`);
+      }
+    }
+    return ctx.render(200, V.codeForm(ctx, 'reset', email));
+  });
+  on('POST', '/reset', async (ctx) => {
+    const email = clean(ctx.body.email, 200).toLowerCase(), password = String(ctx.body.password || '');
+    if (password.length < 8 || password.length > 200) return ctx.render(400, V.codeForm({ ...ctx, flash: { type: 'err', text: 'Your new password needs at least 8 characters.' } }, 'reset', email));
+    const r = await checkCode(email, 'reset', ctx.body.code);
+    if (r.err) return ctx.render(400, V.codeForm({ ...ctx, flash: { type: 'err', text: r.err } }, 'reset', email));
+    const u = await db.get('SELECT id FROM users WHERE email = $1', [email]);
+    if (!u) return ctx.back('/login', 'err', 'Please try again.');
+    await db.run('UPDATE users SET pass = $1 WHERE id = $2', [auth.hashPassword(password), u.id]);
+    await db.run('DELETE FROM sessions WHERE user_id = $1', [u.id]);
+    return ctx.login(Number(u.id), '/dashboard', 'Your password has been changed.');
   });
   on('POST', '/login', async (ctx) => {
     const email = clean(ctx.body.email, 200).toLowerCase(), password = String(ctx.body.password || '');

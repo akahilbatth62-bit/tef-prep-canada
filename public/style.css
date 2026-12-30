@@ -122,3 +122,8 @@ body.no-en .prose .en{display:none}
 @media (max-width:480px){.q .scene{font-size:30px;letter-spacing:0}}
 
 .pill.warn{background:#d52b1e33;color:inherit}.give{display:flex;gap:6px;align-items:center}.give select{width:auto;min-height:36px;padding:4px 8px}
+
+.auth h1{font-size:32px;margin:0 0 6px}.auth form{margin-top:10px}
+.pwrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}.pwrow .f{margin-bottom:0}
+.auth-alt{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:grid;gap:10px;text-align:center}.auth-alt span{color:var(--muted);font-size:14px}
+.codein{font:700 26px/1 ui-monospace,Menlo,monospace;letter-spacing:10px;text-align:center}
