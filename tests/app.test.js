@@ -254,3 +254,16 @@ test('email code: sign-up verification and password reset', async () => {
     assert.equal(li.res.status, 303);
   } finally { delete process.env.MAIL_TEST; }
 });
+
+test('robots.txt, sitemap and SEO tags', async () => {
+  const r = await fetch(base + '/robots.txt'); const t = await r.text();
+  assert.match(t, /Sitemap: .*\/sitemap\.xml/);
+  const sm = await (await fetch(base + '/sitemap.xml')).text();
+  assert.match(sm, /<loc>[^<]*\/tests\/1<\/loc>/);
+  assert.match(sm, /<loc>[^<]*\/guides\/practice<\/loc>/);
+  const home = await (await fetch(base + '/')).text();
+  assert.match(home, /<link rel="canonical"/);
+  assert.match(home, /og:title/);
+  const login = await (await fetch(base + '/login')).text();
+  assert.match(login, /noindex/);
+});

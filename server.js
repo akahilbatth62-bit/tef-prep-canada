@@ -391,6 +391,16 @@ async function createApp(options = {}) {
     res.setHeader('X-Frame-Options', 'DENY');
     if (PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 
+    if (req.method === 'GET' && url.pathname === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(`User-agent: *\nDisallow: /admin\nDisallow: /dashboard\nAllow: /\n\nSitemap: ${V.SITE_URL}/sitemap.xml\n`);
+    }
+    if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
+      const pages = ['/', '/tests', ...TESTS.map((t) => `/tests/${t.n}`), '/guides', '/guides/strategy', '/guides/practice', '/guides/corrections', '/guides/resources', '/about-tef', '/nclc', '/pricing', '/signup', '/contact', '/privacy'];
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${V.SITE_URL}${p}</loc><priority>${p === '/' ? '1.0' : p.startsWith('/tests') || p.startsWith('/guides') ? '0.8' : '0.5'}</priority></url>`).join('\n')}\n</urlset>\n`;
+      res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(xml);
+    }
     if (req.method === 'GET' && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       staticCache[file] ||= fs.readFileSync(path.join(__dirname, 'public', file));
