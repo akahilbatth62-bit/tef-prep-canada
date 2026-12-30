@@ -113,3 +113,4 @@ body.no-en .prose .en{display:none}
 .pic input{position:absolute;opacity:0;width:1px;height:1px}.pic:has(input:checked){border-color:var(--red);background:var(--soft)}.pic:has(input:focus-visible){outline:3px solid var(--red)}
 .scene{font-size:clamp(34px,7vw,48px);line-height:1.2;letter-spacing:4px;text-align:center}.scene.sm{font-size:26px;letter-spacing:2px;vertical-align:middle}
 .pic-n{font-weight:600;font-size:14px}
+.sample{margin-top:14px}.sample .story{margin:0}
