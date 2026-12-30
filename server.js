@@ -391,6 +391,10 @@ async function createApp(options = {}) {
     res.setHeader('X-Frame-Options', 'DENY');
     if (PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 
+    if (req.method === 'GET' && url.pathname === '/google19c157e4e8e9283a.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end('google-site-verification: google19c157e4e8e9283a.html');
+    }
     if (req.method === 'GET' && url.pathname === '/robots.txt') {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
       return res.end(`User-agent: *\nDisallow: /admin\nDisallow: /dashboard\nAllow: /\n\nSitemap: ${V.SITE_URL}/sitemap.xml\n`);
