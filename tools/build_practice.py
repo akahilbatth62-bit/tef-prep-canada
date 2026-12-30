@@ -1,5 +1,19 @@
 import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from bi import *
+from samples_wa import WA
+from samples_wb import WB
+
+def sample_html(pairs, minw):
+    n = len(' '.join(fr for fr, _ in pairs).split())
+    body = ''.join(bi(E(fr), en) for fr, en in pairs)
+    return f'<details class="story"><summary><b>Sample answer</b> · {n} mots<span class="en"> · open it after you write your own</span></summary>{body}</details>'
+
+def prompts_with_samples(items, samples, start, minw):
+    h = '<ol class="bilist" start="%d">' % (start + 1)
+    for k, (fr, en) in enumerate(items):
+        h += f'<li><span class="fr">{fr}</span><span class="en">{E(en)}</span>{sample_html(samples[start + k], minw)}</li>'
+    return h + '</ol>\n'
+
 
 out = []
 w = out.append
@@ -33,8 +47,10 @@ groupsA = [
     ("Une demande en mariage au sommet d'une montagne ne se passe pas comme prévu…", "A marriage proposal at the top of a mountain doesn't go as planned…"),
     ("Deux frères séparés depuis 40 ans se retrouvent par hasard dans un supermarché…", "Two brothers separated for 40 years meet by chance in a supermarket…")]),
 ]
+ia = 0
 for fr, en, items in groupsA:
-    w(h3(fr, en)); w(lst(items))
+    w(h3(fr, en)); w(prompts_with_samples(items, WA, ia, 80)); ia += len(items)
+assert ia == len(WA), (ia, len(WA))
 
 # ---------------- WRITING B ----------------
 w(h2('ecrit-b', 'Expression écrite · Section B : la lettre d\'opinion', 'Writing · Section B: the opinion letter (35 min, 200+ words)', 'Writing B'))
@@ -62,8 +78,10 @@ groupsB = [
     ("« Les trottinettes électriques sont un danger dans les villes. »", "\"Electric scooters are a danger in cities.\""),
     ("« Dans 50 ans, plus personne ne lira de livres. »", "\"In 50 years, nobody will read books anymore.\"")]),
 ]
+ib = 0
 for fr, en, items in groupsB:
-    w(h3(fr, en)); w(lst(items))
+    w(h3(fr, en)); w(prompts_with_samples(items, WB, ib, 200)); ib += len(items)
+assert ib == len(WB), (ib, len(WB))
 
 # ---------------- SPEAKING A ----------------
 w(h2('oral-a', 'Expression orale · Section A : obtenir des informations', 'Speaking · Section A: asking for information (5 min)', 'Speaking A'))
