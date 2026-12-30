@@ -60,7 +60,7 @@
         const m = line.match(LABEL);
         if (m && m[1].length < 26) { label = m[1]; line = m[2]; if (!(label in labels)) labels[label] = Object.keys(labels).length; spk = labels[label]; }
         else if (/^[—–-] /.test(line)) { line = line.replace(/^[—–-] /, ''); spk = dash++ % 2; label = '—'; }
-        const fem = /(ante|euse|ère|rice|ienne|e)$/i.test(label) && label !== '—';
+        const fem = /(ante|euse|ère|rice|ienne|ière|elle|Mère|Maman|Amie|Collègue)$/i.test(label) && label !== '—';
         line.split(/(?<=[.!?…»])\s+(?=[«A-ZÀ-Ý0-9—])/).forEach((t, k) => segs.push({ text: t, spk, fem, line: li, label: k === 0 ? label : '' }));
       });
       return segs;
