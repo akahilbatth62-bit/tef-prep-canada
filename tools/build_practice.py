@@ -2,6 +2,7 @@ import sys; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from bi import *
 from samples_wa import WA
 from samples_wb import WB
+from samples_sb import SB
 
 def sample_html(pairs, minw):
     n = len(' '.join(fr for fr, _ in pairs).split())
@@ -154,14 +155,27 @@ w(card(
   bi('<b>Astuce :</b> préparez deux réponses par objection et utilisez les deux genres : « Tu ne seras pas déçu(e) ».', 'Tip: prepare two answers per objection and use both genders: "You won\'t be disappointed".')))
 w(h3("Le script d'introduction (à adapter à chaque sujet)", 'Introduction script (adapt it to each topic)'))
 w(lst([
-  ("Salut ! Ça va ? Écoute, j'ai vu une annonce hier et j'ai tout de suite pensé à toi.", "Hi! How are you? Listen, I saw an ad yesterday and I immediately thought of you."),
-  ("Il s'agit de … (présentez l'annonce en une phrase : qui, quoi, où, quand).", "It's about … (present the ad in one sentence: who, what, where, when)."),
-  ("Ce que je trouve génial, c'est que … (donnez deux avantages).", "What I think is great is that … (give two benefits)."),
-  ("Franchement, ça te correspond parfaitement. Qu'est-ce que tu en penses ?", "Honestly, it suits you perfectly. What do you think?")], ordered=False))
+  ("<b>L'accroche :</b> J'ai une super bonne nouvelle pour toi ! Aujourd'hui, je suis tombé(e) sur une annonce très intéressante et j'ai tout de suite pensé à toi, car je sais que tu aimes … / que tu cherches …", "The hook: I have great news for you! Today I came across a really interesting ad and immediately thought of you, because I know you like … / you're looking for …"),
+  ("<b>Le sujet :</b> Il s'agit de … As-tu quelques minutes pour que je t'explique ?", "The topic: It's about … Do you have a few minutes so I can explain?"),
+  ("<b>L'objectif :</b> L'objectif est de … C'est une activité à la fois … et … ", "The goal: The goal is to … It's an activity that's both … and …"),
+  ("<b>Les détails de l'annonce :</b> De surcroît, l'annonce mentionne que … En effet, … Par ailleurs, … Enfin, …", "The ad's details: What's more, the ad says that … Indeed, … Also, … Finally, …"),
+  ("<b>L'invitation :</b> Franchement, on devrait y aller ensemble ! Si tu veux, on peut visiter leur site pour avoir plus d'informations. Dis-moi, qu'en penses-tu ?", "The invitation: Honestly, we should go together! If you like, we can visit their website for more information. Tell me, what do you think?")]))
+w(h3('Comment répondre à une objection', 'How to answer an objection'))
+w(lst([
+  ("<b>1. Montrer qu'on comprend :</b> Je comprends tout à fait… · Je vois ton point… · Ta peur est tout à fait raisonnable… · Franchement, j'avais le même doute au début…", "1. Show you understand: I totally understand… · I see your point… · Your fear is completely reasonable… · Honestly, I had the same doubt at first…"),
+  ("<b>2. Donner une solution concrète tirée de l'annonce :</b> Mais l'annonce mentionne que… · Les organisateurs fournissent…", "2. Give a concrete solution from the ad: But the ad says… · The organisers provide…"),
+  ("<b>3. Ajouter un argument personnel :</b> En plus, moi-même, j'ai déjà… · Je serai avec toi du début à la fin.", "3. Add a personal argument: Plus, I've already… myself · I'll be with you from start to finish."),
+  ("<b>4. Proposer une vérification ou un compromis :</b> On peut appeler le service client ensemble… · Essaie une fois, et après tu décideras.", "4. Offer a check or a compromise: We can call customer service together… · Try it once, then decide.")], ordered=False))
 w(h3('Le script de conclusion', 'Closing script'))
 w(lst([
-  ("Écoute, je comprends que tu hésites, mais je suis sûr(e) que tu ne le regretteras pas.", "Look, I understand you're hesitating, but I'm sure you won't regret it."),
-  ("Et si on regardait ensemble l'annonce ce soir ? Comme ça, tu pourras décider tranquillement.", "What if we look at the ad together tonight? That way you can decide calmly.")], ordered=False))
+  ("Écoute, je comprends que tu hésites, mais tu ne le sauras jamais si tu n'essaies pas.", "Look, I understand you're hesitating, but you'll never know if you don't try."),
+  ("On regarde leur site ensemble ce soir ? Comme ça, tu pourras décider tranquillement.", "Shall we look at their website together tonight? That way you can decide calmly.")], ordered=False))
+
+for i, (tfr, ten, pres, objs) in enumerate(SB, 1):
+    w(h3(f'Sujet {i} : {tfr}', f'Topic {i}: {ten}'))
+    w(card(''.join(bi(E(fr), en) for fr, en in pres)))
+    for k, (ofr, oen, afr, aen) in enumerate(objs, 1):
+        w('<div class="obj">' + bi(f'<b>Objection {k} :</b> « {E(ofr)} »', f'Objection {k}: "{oen}"') + bi(f'<span class="ans">Réponse :</span> {E(afr)}', aen) + '</div>\n')
 
 topicsB = [
   ("Devenir gardien(ne) de maison pendant les vacances", "House-sitting during the holidays",
@@ -222,7 +236,7 @@ topicsB = [
       ("Et tu vas te faire des amis du monde entier. Ça n'a pas de prix.", "And you'll make friends from all over the world. That's priceless.")]),
    ]),
 ]
-for i, (tfr, ten, pfr, pen, objs) in enumerate(topicsB, 1):
+for i, (tfr, ten, pfr, pen, objs) in enumerate(topicsB, len(SB) + 1):
     w(h3(f'Sujet {i} : {tfr}', f'Topic {i}: {ten}'))
     w(bi(f'<b>Présenter l\'annonce :</b> {pfr}', f'Presenting the ad: {pen}'))
     for ofr, oen, answers in objs:
