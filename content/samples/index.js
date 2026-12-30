@@ -1,6 +1,8 @@
 // Sample answers for every mock test's writing and speaking tasks, keyed by test number.
 const S = { ...require('./a'), ...require('./b'), ...require('./c') };
 const SB = require('./sb');
+const WA = require('./wa');
+const WB = require('./wb');
 // Speaking A opening in Sahil's style.
 const TOPIC = {
   1: ['le cours de cuisine de votre quartier', 'the cooking class in your neighbourhood'],
@@ -23,5 +25,7 @@ for (const n of Object.keys(S)) {
     ...S[n].SA.slice(1),
   ];
   if (SB[n]) S[n].SB = SB[n];
+  if (WA[n]) S[n].WA = WA[n];
+  if (WB[n]) S[n].WB = WB[n];
 }
 module.exports = S;
