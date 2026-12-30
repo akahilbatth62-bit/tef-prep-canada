@@ -179,3 +179,14 @@ test('HTML is escaped', async () => {
   const d = await b.page('/dashboard');
   assert.doesNotMatch(d.html, /<script>alert/);
 });
+
+test('mock test 1 shows the TEF exam parts in order', async () => {
+  const b = browser();
+  await signup(b, 'Parts', 'parts@example.com');
+  const r = await b.get('/tests/1/reading');
+  const heads = [...r.html.matchAll(/<div class="parthead"><b>Partie ([A-E])/g)].map((m) => m[1]);
+  assert.deepEqual(heads, ['A', 'B', 'C', 'D', 'E']);
+  assert.equal((r.html.match(/<fieldset class="q"/g) || []).length, 40);
+  const l = await b.get('/tests/1/listening');
+  assert.deepEqual([...l.html.matchAll(/<div class="parthead"><b>Partie ([A-D])/g)].map((m) => m[1]), ['A', 'B', 'C', 'D']);
+});
