@@ -108,7 +108,7 @@ module.exports = {
   ],
 
   listening: [
-    { part: 'A', title: 'Conversations et images (questions 1 à 4)', help: 'Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture.' },
+    { part: 'A', title: 'Conversations et images (questions 1 à 4)', help: 'Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches.' },
     ["— Bonjour, je voudrais un aller simple pour Ottawa, s'il vous plaît.\n— Pour quel train ? Il y en a un à 9 h 15 et un à 11 h.\n— Celui de 9 h 15. Je peux payer par carte ?\n— Bien sûr.", [
       ['Quelle image correspond à la conversation ?', 'Image : une personne achète un billet au guichet d\'une gare', 'Image : une personne monte dans un taxi', 'Image : une personne enregistre sa valise à l\'aéroport', 'Image : une personne attend l\'autobus sous la pluie', 'On entend « un aller simple pour Ottawa », « quel train ? » : la scène se passe au guichet d\'une gare.'],
     ]],

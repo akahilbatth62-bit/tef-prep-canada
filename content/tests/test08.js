@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Bonjour, une coupe courte sur les côtés, s'il vous plaît.\n— Avec la tondeuse ou aux ciseaux ?\n— La tondeuse, numéro 2. Et ne touchez pas trop au dessus.", [
       ["Quelle image correspond à la conversation ?","Image : un homme se fait couper les cheveux chez le barbier","Image : un homme tond sa pelouse","Image : une femme coupe du papier avec des ciseaux","Image : un homme se rase devant un miroir","Coupe, tondeuse numéro 2, le dessus : chez le barbier."],
     ]],

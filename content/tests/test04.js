@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Votre carte d'embarquement et votre pièce d'identité, s'il vous plaît.\n— Voilà.\n— Merci. Mettez votre sac et votre manteau dans le bac, et votre ordinateur à part.", [
       ["Quelle image correspond à la conversation ?","Image : un voyageur au contrôle de sécurité d'un aéroport","Image : un voyageur achète un billet de train","Image : une personne range sa valise dans un hôtel","Image : un voyageur attend un taxi","Carte d'embarquement, bac, ordinateur à part : contrôle de sécurité."],
     ]],

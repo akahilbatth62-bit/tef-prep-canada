@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Je voudrais ouvrir un compte pour mon fils. Il a 16 ans.\n— Très bien. Il est avec vous ?\n— Oui, le voici. On a apporté son passeport.\n— Parfait, asseyez-vous.", [
       ["Quelle image correspond à la conversation ?","Image : une mère et son fils adolescent assis au bureau d'une conseillère à la banque","Image : un adolescent fait la queue à l'aéroport","Image : une mère aide son fils à faire ses devoirs","Image : un adolescent retire de l'argent à un guichet automatique","Ouverture de compte, passeport, « asseyez-vous » : rendez-vous à la banque."],
     ]],

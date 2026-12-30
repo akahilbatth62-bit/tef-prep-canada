@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Je peux essayer ces bottes en 42 ?\n— Bien sûr. Asseyez-vous ici, je vais les chercher dans l'entrepôt.\n— Merci. Elles sont imperméables ?\n— Oui, parfaites pour l'hiver.", [
       ["Quelle image correspond à la conversation ?","Image : un client assis dans un magasin de chaussures attend une vendeuse","Image : un homme déneige son entrée avec ses bottes","Image : une personne achète des bottes en ligne","Image : un cordonnier répare une botte","Essai de bottes, vendeuse qui va à l'entrepôt : magasin de chaussures."],
     ]],

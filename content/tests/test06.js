@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Vous voulez combien de litres ?\n— Faites le plein, s'il vous plaît. Et vous pouvez vérifier l'huile ?\n— Bien sûr, ouvrez le capot.", [
       ["Quelle image correspond à la conversation ?","Image : un employé fait le plein d'une voiture à une station-service","Image : un mécanicien répare un moteur dans un garage","Image : une personne lave sa voiture","Image : une voiture en panne sur l'autoroute","Faire le plein, vérifier l'huile : station-service."],
     ]],

@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Bonjour, j'ai un rendez-vous à 14 h avec la docteure Chen.\n— Votre carte d'assurance maladie, s'il vous plaît… Merci. Asseyez-vous dans la salle d'attente, on va vous appeler.", [
       ["Quelle image correspond à la conversation ?","Image : un patient se présente à la réception d'une clinique","Image : une médecin opère un patient","Image : un patient achète des médicaments","Image : une infirmière fait un vaccin","Rendez-vous, carte, salle d'attente : réception d'une clinique."],
     ]],

@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Je voudrais déposer ce chèque.\n— Signez au dos, s'il vous plaît. Vous voulez le mettre dans le compte chèques ou épargne ?\n— Épargne, merci.", [
       ["Quelle image correspond à la conversation ?","Image : un client dépose un chèque au comptoir d'une banque","Image : un client paie à la caisse d'un magasin","Image : une personne écrit une lettre","Image : un client utilise un guichet automatique dans la rue","Dépôt d'un chèque, compte chèques ou épargne : comptoir de banque."],
     ]],

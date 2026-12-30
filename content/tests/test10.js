@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Je voudrais faire changer la batterie de ma montre.\n— Laissez-la-moi, ce sera prêt dans dix minutes. C'est 15 $.\n— Parfait, je fais un tour et je reviens.", [
       ["Quelle image correspond à la conversation ?","Image : une cliente donne sa montre à un bijoutier au comptoir","Image : une femme regarde l'heure à son poignet","Image : un homme achète une batterie de voiture","Image : une femme répare un téléphone","Changer la batterie d'une montre, au comptoir : chez le bijoutier."],
     ]],

@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Je voudrais envoyer ce paquet en France.\n— Posez-le sur la balance… 2 kilos. Ce sera 48 $ par avion.\n— Et par bateau ?\n— Moins cher, mais ça prend six semaines.", [
       ["Quelle image correspond à la conversation ?","Image : un client pose un colis sur une balance au bureau de poste","Image : un homme monte dans un avion","Image : un livreur dépose un paquet","Image : un bateau quitte le port","Balance, prix par avion ou par bateau : bureau de poste."],
     ]],

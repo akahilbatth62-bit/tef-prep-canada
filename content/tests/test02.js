@@ -102,7 +102,7 @@ module.exports = {
     ]],
   ],
   listening: [
-    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each option describes a picture."},
+    {"part":"A","title":"Conversations et images (questions 1 à 4)","help":"Short conversations. Choose the picture that matches what you hear. In the real exam you see four drawings; here each picture is drawn with icons. Press play, then tap the picture that matches."},
     ["— Je cherche un pantalon noir, taille 32.\n— Les pantalons sont au fond, à gauche. Vous voulez l'essayer ?\n— Oui, où sont les cabines ?\n— Juste à côté de la caisse.", [
       ["Quelle image correspond à la conversation ?","Image : un client parle à une vendeuse dans un magasin de vêtements","Image : un homme repasse un pantalon","Image : un client paie à la caisse d'une épicerie","Image : une couturière prend des mesures","On parle de taille, d'essayage et de cabines : un magasin de vêtements."],
     ]],
