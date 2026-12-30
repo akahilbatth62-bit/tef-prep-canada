@@ -82,4 +82,13 @@
   document.querySelectorAll('form[data-confirm]').forEach((f) => {
     f.addEventListener('submit', (e) => { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
   });
+
+  // Guides: show or hide the English lines (remembered on this device).
+  const enBtn = document.querySelector('[data-toggle-en]');
+  if (enBtn) {
+    const set = (off) => { document.body.classList.toggle('no-en', off); enBtn.textContent = off ? 'Show English' : 'Hide English'; };
+    let off = false; try { off = localStorage.getItem('hideEn') === '1'; } catch (e) {}
+    set(off);
+    enBtn.addEventListener('click', () => { off = !off; set(off); try { localStorage.setItem('hideEn', off ? '1' : '0'); } catch (e) {} });
+  }
 }

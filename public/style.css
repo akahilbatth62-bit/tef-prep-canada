@@ -79,3 +79,23 @@ b.mini{display:block;font:800 22px Outfit,sans-serif}
 .sticky-bar{position:sticky;top:58px;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
 fieldset.q{border:1px solid var(--line)}.q legend{float:left;width:100%;padding:0;margin:0 0 8px;font-weight:600}.q legend+label{clear:both}
 .prose{font-size:17px}.prose h2{margin-top:36px}.prose h3{margin-top:26px}.prose table{margin:14px 0;font-size:15px;display:block;overflow-x:auto}.prose td,.prose th{border:1px solid var(--line)}.prose blockquote{border-left:4px solid var(--red);margin:14px 0;padding:4px 16px;background:var(--card)}.prose li{margin:4px 0}
+.gbar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gbar a{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;background:var(--card)}
+.gbar button{margin-left:auto;font-size:14px;padding:6px 12px;min-height:36px}
+.prose .bi{margin:8px 0}.prose .bi .fr{margin:0}
+.prose .en{color:var(--muted);font-size:15px;margin:2px 0 0;padding-left:10px;border-left:3px solid var(--line)}
+.prose .en.sub{border:0;padding:0;margin-top:-6px;font-size:16px}
+.prose .note{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:15px}
+.prose .gcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 16px;margin:12px 0 18px}
+.prose .bilist li{margin:10px 0}.prose .bilist .fr{display:block}.prose .bilist .en{display:block}
+.prose .obj{border:1px solid var(--line);border-left:4px solid var(--red);border-radius:10px;padding:6px 14px;margin:12px 0;background:var(--card)}
+.prose .ans{font-weight:600;color:var(--navy)}
+.prose h2{scroll-margin-top:70px;border-top:2px solid var(--line);padding-top:22px}
+.prose .story{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 18px 12px;margin:14px 0 22px}
+.prose details.vocab summary{cursor:pointer;font-weight:600;margin:8px 0}
+body.no-en .prose .en{display:none}
+.prose details.story>summary{cursor:pointer;list-style:none;padding:6px 0}
+.prose details.story>summary::-webkit-details-marker{display:none}
+.prose details.story>summary::before{content:"▸ ";color:var(--red)}
+.prose details.story[open]>summary::before{content:"▾ "}
+.prose details.story>summary .en{border:0;padding:0}
