@@ -16,7 +16,11 @@ services:
         value: akahilbatth18@gmail.com
       - key: SESSION_SECRET
         generateValue: true
+      # Permanent database (Neon). Paste its connection string in the Render dashboard.
       - key: DATABASE_URL
+        sync: false
+      # Old Render database, only used once to copy the data across. Remove after the move.
+      - key: MIGRATE_FROM_URL
         fromDatabase:
           name: tef-prep-db
           property: connectionString

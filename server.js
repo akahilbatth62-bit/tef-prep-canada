@@ -57,6 +57,10 @@ function readFlash(raw) {
 /* ---------- app ---------- */
 async function createApp(options = {}) {
   const db = options.db || (await dbLib.open());
+  if (!options.db && db.kind === 'pg' && process.env.MIGRATE_FROM_URL) {
+    try { await require('./lib/migrate').copyFrom(process.env.MIGRATE_FROM_URL, process.env.DATABASE_URL); }
+    catch (e) { console.error('[migrate] failed:', e.message); }
+  }
   await seed(db);
 
   const routes = [];
