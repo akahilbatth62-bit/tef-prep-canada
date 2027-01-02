@@ -199,22 +199,22 @@
   const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'");
   const RULES = {
     A: [
-      ['Past tenses: passé composé or passif (a été, ont été…)', /\b(a|ont|avait|avaient) (ete|eu|[a-z]+e)\b|\b(a|ont) [a-z]+(e|i|u|is|it)\b/],
+      ['Past tenses: passé composé or passive (a été, ont été…)', /\b(a|ont|avait|avaient) (ete|eu|[a-z]+e)\b|\b(a|ont) [a-z]+(e|i|u|is|it)\b/],
       ['Imparfait for background (était, avait, faisait…)', /\b[a-z]+(ait|aient)\b/],
       ['Time connectors (Peu après, Ensuite, Finalement…)', /\b(peu apres|ensuite|puis|finalement|par la suite|quelques (minutes|heures) plus tard)\b/],
-      ['Cause or result (En effet, Par consequent, C\'est pourquoi…)', /\b(en effet|par consequent|c'est pourquoi|de ce fait|ainsi)\b/],
-      ['A quote from a witness (a confie, a declare…)', /\b(a confie|a declare|a explique|a raconte|nous a dit)\b|«|"/],
+      ['Cause or result (En effet, Par conséquent, C\'est pourquoi…)', /\b(en effet|par consequent|c'est pourquoi|de ce fait|ainsi)\b/],
+      ['A quote from a witness (a confié, a déclaré…)', /\b(a confie|a declare|a explique|a raconte|nous a dit)\b|«|"/],
       ['At least 2 paragraphs', (t) => t.split(/\n\s*\n|\n/).filter((p) => p.trim().length > 20).length >= 2],
     ],
     B: [
-      ['Formal greeting (Monsieur le redacteur en chef, / Madame, Monsieur,)', /\b(monsieur le redacteur|madame la redactrice|madame, monsieur|monsieur,)/],
-      ['Introduction: what you respond to (en reponse a…)', /\b(en reponse a|je reagis a|suite a (votre|l'article))/],
-      ['First argument (Tout d\'abord / Premierement)', /\b(tout d'abord|premierement|d'abord)\b/],
+      ['Formal greeting (Monsieur le rédacteur en chef, / Madame, Monsieur,)', /\b(monsieur le redacteur|madame la redactrice|madame, monsieur|monsieur,)/],
+      ['Introduction: what you respond to (en réponse à…)', /\b(en reponse a|je reagis a|suite a (votre|l'article))/],
+      ['First argument (Tout d\'abord / Premièrement)', /\b(tout d'abord|premierement|d'abord)\b/],
       ['Second argument (De plus / En revanche / Par ailleurs)', /\b(de plus|en revanche|par ailleurs|en outre|cependant|toutefois)\b/],
       ['Third point (Enfin)', /\benfin\b/],
       ['An example (Par exemple / Prenons le cas…)', /\b(par exemple|prenons|a titre d'exemple|comme)\b/],
       ['Conclusion (En conclusion, bien que…)', /\b(en conclusion|pour conclure|en somme)\b/],
-      ['Formal closing (Je vous prie d\'agreer… salutations distinguees)', /\b(je vous prie d'agreer|salutations distinguees|sentiments distingues)\b/],
+      ['Formal closing (Je vous prie d\'agréer… salutations distinguées)', /\b(je vous prie d'agreer|salutations distinguees|sentiments distingues)\b/],
       ['At least 4 paragraphs', (t) => t.split(/\n\s*\n|\n/).filter((p) => p.trim().length > 20).length >= 4],
     ],
   };
