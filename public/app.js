@@ -153,3 +153,43 @@
     enBtn.addEventListener('click', () => { off = !off; set(off); try { localStorage.setItem('hideEn', off ? '1' : '0'); } catch (e) {} });
   }
 }
+
+// Speaking recorder: records in the browser with MediaRecorder; takes stay on this device.
+(() => {
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  document.querySelectorAll('.rec').forEach((box) => {
+    const start = box.querySelector('[data-rec-start]'), stop = box.querySelector('[data-rec-stop]');
+    const time = box.querySelector('.rec-time'), msg = box.querySelector('.rec-msg'), list = box.querySelector('.rec-takes');
+    const max = Number(box.dataset.max) || 600;
+    let mr = null, chunks = [], t0 = 0, tick = null, n = 0;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      msg.textContent = 'Recording is not supported in this browser. Try Chrome, Edge or Safari.'; start.disabled = true; return;
+    }
+    start.addEventListener('click', async () => {
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { msg.textContent = 'The microphone is blocked. Allow microphone access for this site in your browser settings, then try again.'; return; }
+      chunks = []; mr = new MediaRecorder(stream);
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop()); clearInterval(tick); box.classList.remove('on');
+        const type = mr.mimeType || 'audio/webm', secs = Math.round((Date.now() - t0) / 1000);
+        const url = URL.createObjectURL(new Blob(chunks, { type }));
+        n += 1;
+        const li = document.createElement('li');
+        const label = document.createElement('span'); label.textContent = `Take ${n} · ${fmt(secs)}`;
+        const audio = document.createElement('audio'); audio.controls = true; audio.src = url;
+        const dl = document.createElement('a'); dl.href = url; dl.download = `speaking-take-${n}.${/mp4/.test(type) ? 'm4a' : 'webm'}`; dl.textContent = 'Download';
+        li.append(label, audio, dl); list.prepend(li);
+        start.disabled = false; stop.disabled = true;
+        start.textContent = '● Record another take';
+        msg.textContent = 'Listen back. Did you use the opening, ask enough questions or answer every objection? Then compare with the sample script below.';
+      };
+      mr.start(); t0 = Date.now(); box.classList.add('on');
+      start.disabled = true; stop.disabled = false; msg.textContent = 'Recording… speak as if the examiner were in front of you.';
+      time.textContent = `0:00 / ${fmt(max)}`;
+      tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); time.textContent = `${fmt(s)} / ${fmt(max)}`; if (s >= max && mr.state === 'recording') mr.stop(); }, 250);
+    });
+    stop.addEventListener('click', () => { if (mr && mr.state === 'recording') mr.stop(); });
+  });
+})();

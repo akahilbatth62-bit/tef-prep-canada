@@ -144,3 +144,15 @@ footer.site{border-top:3px solid #d4af37}footer.site a{color:#e2c054}
 @keyframes sheen{to{background-position:200% center}}
 @media (prefers-reduced-motion:reduce){.logo span,.hero h1 span,.btn.red,button.red,.steps li::before,.pill.pro,.top::after{animation:none}}
 .btn:not(.red):not(.ghost),button:not(.red):not(.ghost):not(.linkish){border:1px solid #3a3222}
+/* dashboard */
+.kpi h3{margin:2px 0 6px}.kpi .big{font:800 30px Outfit,sans-serif;display:block;line-height:1.1}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.trend{width:100%;height:auto;display:block;color:var(--ink)}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.parts{display:grid;gap:12px}.prow .meter{margin:6px 0 2px}.prow.worst b{color:var(--red)}
+/* speaking recorder */
+.rec{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.rec-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rec-time{font:800 20px Outfit,sans-serif;margin-left:auto}
+.rec.on .rec-time{color:var(--bad)}
+.rec-takes{margin:10px 0 0;padding-left:20px;display:grid;gap:8px}.rec-takes li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rec-takes audio{max-width:100%;height:40px}

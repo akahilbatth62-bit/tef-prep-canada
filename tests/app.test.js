@@ -267,3 +267,33 @@ test('robots.txt, sitemap and SEO tags', async () => {
   const login = await (await fetch(base + '/login')).text();
   assert.match(login, /noindex/);
 });
+
+test('free level check works without an account', async () => {
+  const b = browser();
+  const { res, html } = await b.page('/diagnostic');
+  assert.equal(res.status, 200);
+  const ids = [...html.matchAll(/name="q(\d+)"/g)].map((m) => m[1]);
+  const uniq = [...new Set(ids)];
+  assert.equal(uniq.length, 10);
+  const data = Object.fromEntries(uniq.map((id) => ['q' + id, '0']));
+  const r = await b.post('/diagnostic', data);
+  assert.equal(r.res.status, 200);
+  assert.match(r.html, /Your level check/);
+  assert.match(r.html, /NCLC|Below NCLC 4/);
+  assert.match((await browser().get('/')).html, /href="\/diagnostic"/);
+});
+
+test('dashboard shows progress and weakest parts; speaking page has a recorder', async () => {
+  const b = browser();
+  await signup(b, 'Progress Pat', 'pat@example.com');
+  const quiz = await b.page('/tests/1/reading');
+  const ids = [...new Set([...quiz.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1]))];
+  await b.post('/tests/1/reading', Object.fromEntries(ids.map((id) => ['q' + id, '1'])));
+  const d = await b.get('/dashboard');
+  assert.match(d.html, /Score history/);
+  assert.match(d.html, /class="trend"/);
+  assert.match(d.html, /Partie A/);
+  assert.match(d.html, /NCLC/);
+  const sp = await b.get('/tests/1/speaking');
+  assert.match(sp.html, /data-rec-start/);
+});

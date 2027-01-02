@@ -208,10 +208,26 @@ async function createApp(options = {}) {
 
   /* student */
   on('GET', '/dashboard', async (ctx) => {
-    const attempts = await db.all('SELECT section, score, total, created_at, test_no FROM attempts WHERE user_id = $1 ORDER BY id DESC LIMIT 50', [ctx.user.id]);
+    const attempts = await db.all('SELECT section, score, total, created_at, test_no, parts FROM attempts WHERE user_id = $1 ORDER BY id DESC LIMIT 50', [ctx.user.id]);
     const subs = await db.all('SELECT * FROM submissions WHERE user_id = $1 ORDER BY id DESC', [ctx.user.id]);
-    return V.dashboard(ctx, attempts.map((a) => ({ ...a, score: Number(a.score), total: Number(a.total) })), subs.map((s) => ({ ...s, taskTitle: taskTitle(s.task) })));
+    return V.dashboard(ctx, attempts.map((a) => ({ ...a, score: Number(a.score), total: Number(a.total) })), subs.map((s) => ({ ...s, taskTitle: taskTitle(s.task) })), (TESTS[0] && TESTS[0].parts) || {});
   }, { auth: true });
+  /* free level check: 10 questions from Mock Test 1, no account needed */
+  const DIAG = { reading: { A: 2, B: 2, C: 1, D: 1 }, listening: { A: 1, B: 1, C: 1, D: 1 } };
+  async function diagQuestions() {
+    const out = [];
+    for (const section of ['reading', 'listening']) {
+      const want = { ...DIAG[section] };
+      for (const q of await questions(1, section)) if (q.passage && want[q.part] > 0) { want[q.part]--; out.push(q); }
+    }
+    return out;
+  }
+  on('GET', '/diagnostic', async (ctx) => V.diagnostic(ctx, await diagQuestions()));
+  on('POST', '/diagnostic', async (ctx) => {
+    const list = await diagQuestions();
+    const graded = list.map((q) => { const raw = ctx.body['q' + q.id]; const pick = raw === undefined || raw === '' ? -1 : Number(raw); return { q, pick, ok: pick === q.answer }; });
+    return V.diagnosticResult(ctx, graded);
+  });
   on('GET', '/practice', (ctx) => ctx.go('/tests'));
   on('GET', '/tests', async (ctx) => V.testsList(ctx, TESTS, ctx.user ? await bestScores(ctx.user.id) : {}));
   const openTest = (ctx, n) => {
@@ -240,7 +256,9 @@ async function createApp(options = {}) {
         return { q, pick, ok: pick === q.answer };
       });
       const score = graded.filter((g) => g.ok).length;
-      await db.run('INSERT INTO attempts (user_id, section, score, total, created_at, test_no) VALUES ($1, $2, $3, $4, $5, $6)', [ctx.user.id, section, score, graded.length, now(), t.n]);
+      const parts = {};
+      graded.forEach((g) => { const k = g.q.part || '?'; (parts[k] ||= [0, 0])[1]++; if (g.ok) parts[k][0]++; });
+      await db.run('INSERT INTO attempts (user_id, section, score, total, created_at, test_no, parts) VALUES ($1, $2, $3, $4, $5, $6, $7)', [ctx.user.id, section, score, graded.length, now(), t.n, JSON.stringify(parts)]);
       return V.quizResult(ctx, t, section, graded, score);
     }, { auth: true });
   }
@@ -404,7 +422,7 @@ async function createApp(options = {}) {
       return res.end(`User-agent: *\nDisallow: /admin\nDisallow: /dashboard\nAllow: /\n\nSitemap: ${V.SITE_URL}/sitemap.xml\n`);
     }
     if (req.method === 'GET' && url.pathname === '/sitemap.xml') {
-      const pages = ['/', '/tests', ...TESTS.map((t) => `/tests/${t.n}`), '/guides', '/guides/strategy', '/guides/practice', '/guides/corrections', '/guides/resources', '/about-tef', '/nclc', '/pricing', '/signup', '/contact', '/privacy'];
+      const pages = ['/', '/diagnostic', '/tests', ...TESTS.map((t) => `/tests/${t.n}`), '/guides', '/guides/strategy', '/guides/practice', '/guides/corrections', '/guides/resources', '/about-tef', '/nclc', '/pricing', '/signup', '/contact', '/privacy'];
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${V.SITE_URL}${p}</loc><priority>${p === '/' ? '1.0' : p.startsWith('/tests') || p.startsWith('/guides') ? '0.8' : '0.5'}</priority></url>`).join('\n')}\n</urlset>\n`;
       res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
       return res.end(xml);
