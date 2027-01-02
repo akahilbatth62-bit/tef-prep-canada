@@ -297,3 +297,39 @@ test('dashboard shows progress and weakest parts; speaking page has a recorder',
   const sp = await b.get('/tests/1/speaking');
   assert.match(sp.html, /data-rec-start/);
 });
+
+test('daily practice counts a streak; guides and writing checker render', async () => {
+  const b = browser();
+  await signup(b, 'Daily Dee', 'dee@example.com');
+  const d = await b.page('/daily');
+  assert.equal(d.res.status, 200);
+  const ids = [...new Set([...d.html.matchAll(/name="q(\d+)"/g)].map((m) => m[1]))];
+  assert.equal(ids.length, 3);
+  const r = await b.post('/daily', Object.fromEntries(ids.map((id) => ['q' + id, '0'])));
+  assert.match(r.html, /1 day/);
+  assert.match((await b.get('/dashboard')).html, /1-day streak/);
+  for (const g of ['/guides/speaking-topics', '/guides/writing-section-b-example', '/guides/tef-vs-tcf']) {
+    const { res, html } = await browser().get(g);
+    assert.equal(res.status, 200, g); assert.match(html, /class="prose"/);
+  }
+  assert.match((await b.get('/tests/1/writing')).html, /data-check="B"/);
+});
+
+test('referral link gives the referrer a week of Premium; admin sees traffic', async () => {
+  const a = browser();
+  await signup(a, 'Ref Rita', 'rita@example.com');
+  const dash = await a.get('/dashboard');
+  const code = dash.html.match(/signup\?ref=([a-z0-9]+)/)[1];
+  const friend = browser();
+  await friend.page('/signup?ref=' + code);
+  await friend.post('/signup', { name: 'Friend Fred', email: 'fred@example.com', password: 'correct horse 1' });
+  const after = await a.get('/dashboard');
+  assert.match(after.html, /<b>1<\/b> friend joined/);
+  assert.match(after.html, /pill pro">Premium/);
+  const admin = browser();
+  await admin.page('/login');
+  await admin.post('/login', { email: 'boss@example.com', password: 'correct horse 1' });
+  const ah = await admin.get('/admin');
+  assert.match(ah.html, /Visitors, last 7 days/);
+  assert.match(ah.html, /joined through a referral link/);
+});
